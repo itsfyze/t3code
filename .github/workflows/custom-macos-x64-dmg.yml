@@ -1,0 +1,98 @@
+name: Custom macOS x64 DMG
+
+# Builds an unsigned macOS Intel (x64) DMG of this fork's desktop app for
+# Dominic's 2017 MacBook Pro (Intel, macOS 13 Ventura and up). Runs only on
+# workflow_dispatch. No secrets are used: the app is ad-hoc signed because no
+# Apple Developer ID is configured, so the DMG needs a right-click Open (or
+# xattr -cr) on first launch.
+#
+# Additive-only workflow: nothing in the app source, packaging scripts, or
+# upstream workflows is modified. Mirrors the upstream release-desktop.yml
+# mac x64 path (JS bundle built internally by dist:desktop:artifact, Rust
+# resource-monitor for x86_64-apple-darwin, Rosetta for x64 bytecode on the
+# arm64 runner) with GitHub-hosted runners instead of Blacksmith.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custom-macos-x64-dmg
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build macOS x64 DMG
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      T3CODE_TELEMETRY_CHANNEL: dev
+    steps:
+      # This repository is public, so Git needs no credentials. checkout's
+      # credential cleanup runs submodule foreach even with submodules disabled,
+      # which fails on the orphaned gitlinks in the vendored .repos tree, so use
+      # the same manual checkout the upstream release workflows use.
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - name: Install bundle dependencies
+        run: vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      # The runner is arm64; the x64 DMG is cross-built with Rosetta for
+      # electron-builder's x64 bytecode generation step.
+      - name: Ensure Rosetta for macOS x64 bytecode generation
+        shell: bash
+        run: |
+          if [[ "$(uname -m)" == "arm64" ]] && ! /usr/bin/arch -x86_64 /usr/bin/true; then
+            sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+          fi
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-apple-darwin
+
+      # Same public identifiers the official builds bake in; not secrets.
+      - name: Enable T3 Connect public configuration
+        run: cp .env.example .env
+
+      - name: Align package versions to build version
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_version="$(node -p "require('./apps/desktop/package.json').version")"
+          version="${base_version}-mac.${GITHUB_RUN_NUMBER}"
+          echo "version=$version" >> "$GITHUB_ENV"
+          node scripts/update-release-package-versions.ts "$version"
+
+      # Without signing secrets the build script disables identity discovery and
+      # ad-hoc signs, which is exactly what a personal install needs.
+      - name: Build macOS x64 DMG
+        run: vp run dist:desktop:artifact --platform mac --target dmg --arch x64 --build-version "$version" --verbose
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t3code-macos-x64-dmg
+          path: release/*
+          if-no-files-found: error
+          compression-level: 0
