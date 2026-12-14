@@ -25,7 +25,11 @@ concurrency:
 jobs:
   build:
     name: Build macOS x64 DMG
-    runs-on: macos-26
+    # macos-15 rather than macos-26: the new image's free pool kept failing
+    # runner acquisition ("not acquired by Runner of type hosted"), while the
+    # established macos-15 pool has more capacity. Same arm64 host either way;
+    # Rosetta below handles the x64 cross-build.
+    runs-on: macos-15
     timeout-minutes: 120
     env:
       T3CODE_TELEMETRY_CHANNEL: dev
