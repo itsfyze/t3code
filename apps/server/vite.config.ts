@@ -1,4 +1,14 @@
-import "vite-plus/test/config";
+import {fileURLToPath} from "node:url";import {createRequire} from "node:module";
+ const fromConfig=createRequire(import.meta.url);
+ const windowsResolver={name:"local-windows-resolver",resolveId(id:string, importer?:string) {
+   if(id.startsWith("@t3tools/")||id.startsWith("@anthropic-ai/")){try{return fileURLToPath(import.meta.resolve(id)).replaceAll(String.fromCharCode(92),"/");}catch{}} if(!(id==="effect"||id.startsWith("effect/")||id.startsWith("@effect/platform-node")||id.startsWith("@t3tools/")||id==="@clerk/electron/preload"))return;
+   try {
+     let file=fromConfig.resolve(id,{paths:[...(importer?[importer.slice(0,Math.max(importer.lastIndexOf("/"),importer.lastIndexOf(String.fromCharCode(92))))]:[]),import.meta.dirname]}).replaceAll(String.fromCharCode(92),"/");
+     if(id==="@clerk/electron/preload")file=file.replace("/cjs/","/esm/").replace(".cjs",".js");
+     return file;
+   } catch {return;}
+ }};
+ import "vite-plus/test/config";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
@@ -89,7 +99,7 @@ export default mergeConfig(
       },
     },
     pack: {
-      plugins: [
+      plugins: [windowsResolver,
         {
           // Every server module reads its version from this manifest import.
           name: "t3code:build-version",

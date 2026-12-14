@@ -1,3 +1,4 @@
+import { UsageLimitsRefresh } from "../hooks/useUsageLimitsRefresh";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -483,6 +484,7 @@ export function AppSidebarLayout({
       >
         {showSidebar ? (
           <>
+            <UsageLimitsRefresh />
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
               side="left"

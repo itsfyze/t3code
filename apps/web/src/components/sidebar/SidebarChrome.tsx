@@ -1,3 +1,4 @@
+import { SidebarUsageIndicators } from "./SidebarUsageIndicators";
 import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -338,6 +339,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
+      <SidebarUsageIndicators />
       <SidebarUtilityMenu />
     </SidebarFooter>
   );
