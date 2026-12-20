@@ -14,10 +14,7 @@ import {
 import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Cause from "effect/Cause";
-import { environmentIdsKey, refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
+import { useRefreshLimits } from "../../hooks/useUsageLimitsRefresh";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -43,12 +40,18 @@ import { usePrimarySettings } from "../../hooks/useSettings";
 import { resolveHour12 } from "../../timestampFormat";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
-import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
+<<<<<<< HEAD
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { useAtomCommand } from "../../state/use-atom-command";
+=======
+import type { EnvironmentUsageStatus } from "@t3tools/client-runtime/state/usage-selection";
+import { useUsage } from "../../state/usage";
+
+>>>>>>> 4c612c9948 (refactor(web): use shared usage limits refresh in usage page)
 import {
   ALL_TIME_DAYS,
   USAGE_MAX_CHART_PERIODS,
@@ -256,9 +259,7 @@ export function UsagePage() {
   const presentationsWithProviders = useAtomValue(
     environmentPresentations.presentationsWithProvidersAtom,
   );
-  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
-    reportFailure: false,
-  });
+  const refreshEnvironmentLimits = useRefreshLimits();
 
   const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
     environment.accessRequests.map((request) => ({
@@ -290,6 +291,7 @@ export function UsagePage() {
     if (nextMetric === "limits") setLimitsNow(Date.now());
     updatePreferences({ metric: nextMetric });
   };
+<<<<<<< HEAD
   const refreshLimits = (automatic = false) =>
     // Settled so the timestamp still advances when a refresh throws.
     settlePromise(() =>
@@ -312,6 +314,19 @@ export function UsagePage() {
       setLimitsNow(Date.now());
       if (!AsyncResult.isSuccess(result)) throw Cause.squash(result.cause);
     });
+=======
+  const refreshLimits = async () => {
+    await Promise.allSettled(
+      Array.from(presentations, ([id, presentation]) => {
+        if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(id)) return;
+        if (presentation.connection.phase === "connected" && presentation.serverConfig !== null) {
+          return refreshEnvironmentLimits(id, false);
+        }
+      }),
+    );
+    setLimitsNow(Date.now());
+  };
+>>>>>>> 4c612c9948 (refactor(web): use shared usage limits refresh in usage page)
   const onUsageKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
@@ -373,6 +388,7 @@ export function UsagePage() {
       setIsRefreshing(false);
     });
   };
+<<<<<<< HEAD
   const connectedLimitsEnvironments = environmentIdsKey(
     [...presentations]
       .filter(
@@ -388,6 +404,9 @@ export function UsagePage() {
   useEffect(() => {
     if (showingLimits && connectedLimitsEnvironments) autoRefreshLimits();
   }, [showingLimits, connectedLimitsEnvironments]);
+=======
+
+>>>>>>> 4c612c9948 (refactor(web): use shared usage limits refresh in usage page)
 
   const days = enumerateDays(shownWindowAllTime.sinceDay, shownWindowAllTime.untilDay);
   const hours =
