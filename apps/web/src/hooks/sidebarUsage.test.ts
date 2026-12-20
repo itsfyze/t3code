@@ -58,7 +58,7 @@ function httpSource(quotaAccounts: readonly HttpQuotaAccount[]): UsageLimitSourc
   return {
     id: UsageLimitSourceId.make("http-local-quota"),
     kind: "http",
-    label: "DeepAI",
+    label: "AcmeQuota",
     checkedAt,
     accounts: [],
     quotaAccounts,
@@ -77,8 +77,8 @@ function httpEnvironment(
 }
 
 const dailyQuota: HttpQuotaAccount = {
-  id: "deepai",
-  label: "DeepAI",
+  id: "acme",
+  label: "AcmeQuota",
   windows: [
     {
       id: "daily-theos",
@@ -101,7 +101,7 @@ describe("sidebar accounts", () => {
       sessionLabel: "Theos · daily (12.5/240 used)",
       weeklyLabel: null,
       account: {
-        displayName: "DeepAI",
+        displayName: "AcmeQuota",
         sourceLabel: null,
         limits: { checkedAt, windows: dailyQuota.windows },
       },
@@ -109,13 +109,13 @@ describe("sidebar accounts", () => {
   });
 
   it("resolves linked HTTP quota identity and deduplicates repeated account ids", () => {
-    const instanceId = ProviderInstanceId.make("deepai-instance");
+    const instanceId = ProviderInstanceId.make("acme-instance");
     const native = {
-      ...provider("deepai-instance", "workspace", 10),
+      ...provider("acme-instance", "workspace", 10),
       driver: ProviderDriverKind.make("acpRegistry"),
-      displayName: "DeepAI",
+      displayName: "AcmeQuota",
       accentColor: "#3b82f6",
-      iconUrl: "https://agentclientprotocol.com/registry/deepai.svg",
+      iconUrl: "https://agentclientprotocol.com/registry/acme.svg",
       usageLimits: undefined,
     };
     const quota = { ...dailyQuota, providerInstanceId: instanceId };
@@ -126,19 +126,19 @@ describe("sidebar accounts", () => {
 
     expect(entries).toHaveLength(1);
     expect(entries[0]?.account).toMatchObject({
-      key: "local:http-local-quota:deepai",
+      key: "local:http-local-quota:acme",
       driver: "acpRegistry",
-      displayName: "DeepAI",
+      displayName: "AcmeQuota",
       accentColor: "#3b82f6",
-      iconUrl: "https://agentclientprotocol.com/registry/deepai.svg",
+      iconUrl: "https://agentclientprotocol.com/registry/acme.svg",
     });
   });
 
   it("uses a unique provider display-name match for an unlinked HTTP account", () => {
     const native = {
-      ...provider("deepai-instance", "workspace", 10),
+      ...provider("acme-instance", "workspace", 10),
       driver: ProviderDriverKind.make("acpRegistry"),
-      displayName: "DeepAI",
+      displayName: "AcmeQuota",
       accentColor: "#3b82f6",
       usageLimits: undefined,
     };
