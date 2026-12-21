@@ -1,5 +1,6 @@
 import {
   PROVIDER_DISPLAY_NAMES,
+  isProviderAccount,
   providerInstanceConfigEnabledFlag,
   ProviderInstanceId,
   type ProviderInstanceConfig,
@@ -29,6 +30,7 @@ import * as Stream from "effect/Stream";
 
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
+import { accountConfigurationProblem } from "./Drivers/ProviderAccounts.ts";
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -287,7 +289,8 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
     deferSecrets,
     carriedSecrets,
   } = input;
-  const blocked = input.blockedReason(entry.driver);
+  const blocked =
+    input.blockedReason(entry.driver) ?? accountConfigurationProblem(instanceId, entry);
   if (blocked !== undefined) {
     return {
       kind: "unavailable" as const,
@@ -321,7 +324,10 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   const decodeResult = yield* decoder(entry.config ?? driver.defaultConfig()).pipe(Effect.result);
   if (decodeResult._tag === "Failure") {
     const issue = decodeResult.failure;
-    const detail = issue.message ?? String(issue);
+    const detail =
+      isProviderAccount(instanceId) || entry.driver === "groq"
+        ? "The account settings are invalid. Check the profile configuration."
+        : (issue.message ?? String(issue));
     yield* Effect.logError("Failed to decode provider instance config", {
       instanceId: rawInstanceId,
       driver: entry.driver,
@@ -501,6 +507,7 @@ const makeReconcile = <R>(input: {
           const kept = previousEntries.has(instanceId) && !replacedIds.has(instanceId);
           return kept ||
             carried.has(instanceId) ||
+            accountConfigurationProblem(instanceId, entry) !== undefined ||
             parkedSnapshot(instanceId, entry) !== undefined ||
             !(yield* isEntryEnabled(driversById, entry))
             ? []

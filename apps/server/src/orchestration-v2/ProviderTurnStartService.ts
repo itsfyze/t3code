@@ -3283,6 +3283,30 @@ export const layer: Layer.Layer<
           (legacyInputRunIds.size > 0 &&
             sameNativeThread &&
             !acceptedAttempts.some((source) => source.nativeThreadId !== undefined)),
+        ...(session.driver === "groq"
+          ? {
+              chatHistory: (yield* projectionStore.getTurnStartHistory(input.threadId)).flatMap(
+                (item) => {
+                  if (
+                    item.runId === run.id ||
+                    (item.type !== "user_message" && item.type !== "assistant_message")
+                  )
+                    return [];
+                  if (
+                    !deliveredItemIds.has(item.id) &&
+                    !(
+                      item.providerThreadId === providerThread.id &&
+                      item.runId !== null &&
+                      nativeInputRunIds.has(item.runId)
+                    )
+                  )
+                    return [];
+                  const message = historicalMessage(item);
+                  return message ? [message] : [];
+                },
+              ),
+            }
+          : {}),
         readLatestProviderTurnOrdinal: runControls.readLatestProviderTurnOrdinal,
         shouldStartProviderTurn: runControls.shouldStartProviderTurn,
         shouldFinalizeRun: runControls.shouldFinalizeRun,

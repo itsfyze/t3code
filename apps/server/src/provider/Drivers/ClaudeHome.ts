@@ -13,6 +13,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
+import { accountEnvironment, isAccountHome } from "./ProviderAccounts.ts";
 
 const quotePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
 
@@ -42,6 +43,9 @@ export const makeClaudeEnvironment = Effect.fn("makeClaudeEnvironment")(function
   const homePath = config.homePath.trim();
   if (homePath.length === 0) return resolvedBaseEnv;
   const resolvedHomePath = yield* resolveClaudeHomePath(config);
+  if (isAccountHome(resolvedHomePath)) {
+    return accountEnvironment(resolvedBaseEnv, "claudeAgent", resolvedHomePath);
+  }
   return {
     ...resolvedBaseEnv,
     // Changing HOME hides macOS Keychain credentials; use CLAUDE_CONFIG_DIR to keep login access.
@@ -86,6 +90,7 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
   const environment = yield* withVendorCliInstallPath(
     yield* mergeProviderInstanceEnvironment(instanceEnvironment, baseEnvironment),
   );
+  if (isAccountHome(config.homePath)) return yield* makeClaudeEnvironment(config, environment);
   // A turned-off Claude never runs, so its settings stay unread.
   if (!config.enabled) return environment;
   const settingsEntrypoint = (yield* readClaudeSettingsEnv(config, undefined, environment))

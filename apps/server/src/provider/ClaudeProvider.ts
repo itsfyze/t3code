@@ -52,6 +52,7 @@ import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "./Drivers/ClaudeHome.ts";
+import { isAccountHome } from "./Drivers/ProviderAccounts.ts";
 import {
   claudeLaunchArgParseOptions,
   customClaudeApiEndpointHost,
@@ -281,7 +282,9 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
     persistSession: false,
     pathToClaudeCodeExecutable: input.executablePath,
     abortController: input.abortController,
-    settingSources: [...CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES],
+    settingSources: isAccountHome(input.environment.CLAUDE_CONFIG_DIR)
+      ? ["user"]
+      : [...CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES],
     // Keep settings for slash-command discovery, but disable hooks so health checks do not run SessionStart repeatedly.
     settings: input.settingsFile ?? CLAUDE_CAPABILITIES_PROBE_SETTINGS,
     allowedTools: [],

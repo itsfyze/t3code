@@ -42,6 +42,7 @@ import {
   type TerminalWriteInput,
   ClaudeSettings,
   CodexSettings,
+  isProviderAccount,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import { makeKeyedCoalescingWorker } from "@t3tools/shared/KeyedCoalescingWorker";
@@ -85,6 +86,11 @@ import {
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
 import { makeClaudeEnvironment } from "../provider/Drivers/ClaudeHome.ts";
+import {
+  accountConfigurationProblem,
+  accountEnvironment,
+  isAccountEnvironmentOverride,
+} from "../provider/Drivers/ProviderAccounts.ts";
 import type { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { increment, terminalSessionsTotal } from "../observability/Metrics.ts";
@@ -2075,8 +2081,16 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
   if (instance === undefined) {
     return yield* new TerminalProviderInstanceNotFoundError({ providerInstanceId });
   }
+  const problem = accountConfigurationProblem(providerInstanceId, instance);
+  if (problem) {
+    return yield* new TerminalProviderEnvironmentError({
+      providerInstanceId,
+      cause: new Error(problem),
+    });
+  }
 
   let resolved = yield* mergeProviderInstanceEnvironment(instance.environment, input.env ?? {});
+  const isolated = isProviderAccount(providerInstanceId) && instance.driver !== "groq";
   let vendorCli = instance.driver === "antigravity";
   if (instance.driver === "codex") {
     const config = decodeCodexSettings(instance.config ?? {});
@@ -2085,8 +2099,11 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
       const layout = yield* resolveCodexHomeLayout(config.value).pipe(
         Effect.provideService(Path.Path, input.path),
       );
-      if (layout.effectiveHomePath)
-        resolved = { ...resolved, CODEX_HOME: layout.effectiveHomePath };
+      if (layout.effectiveHomePath) {
+        resolved = isolated
+          ? accountEnvironment(resolved, "codex", layout.effectiveHomePath)
+          : { ...resolved, CODEX_HOME: layout.effectiveHomePath };
+      }
     }
   } else if (instance.driver === "claudeAgent") {
     vendorCli = true;
@@ -2116,9 +2133,11 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
     env: Object.fromEntries(
       Object.entries(resolved).filter((entry): entry is [string, string] => entry[1] !== undefined),
     ),
-    unset: (instance.environment ?? []).flatMap((variable) =>
-      typeof variable.value === "string" ? [] : [variable.name],
-    ),
+    unset: isolated
+      ? Object.keys(yield* HostProcess.Environment).filter(isAccountEnvironmentOverride)
+      : (instance.environment ?? []).flatMap((variable) =>
+          typeof variable.value === "string" ? [] : [variable.name],
+        ),
   } satisfies ProviderInstanceTerminalEnvironment;
 });
 

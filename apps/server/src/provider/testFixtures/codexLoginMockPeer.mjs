@@ -8,7 +8,11 @@ const log = process.env.T3_CODEX_LOGIN_LOG;
 const scenario = process.env.T3_CODEX_LOGIN_SCENARIO ?? "complete";
 NodeFS.writeFileSync(`${log}.pid`, String(process.pid));
 
-let signedIn = false;
+const expectedHome = process.env.FIXTURE_HOME;
+if (expectedHome && (process.env.CODEX_HOME !== expectedHome || process.env.OPENAI_API_KEY))
+  process.exit(2);
+const marker = expectedHome && `${expectedHome}/fixture-session`;
+let signedIn = marker ? NodeFS.existsSync(marker) : false;
 const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const complete = (loginId) => {
   // A completion for another login comes first; the client must ignore it.
@@ -17,6 +21,7 @@ const complete = (loginId) => {
     params: { loginId: "other-login", success: false, error: "x" },
   });
   signedIn = true;
+  if (marker) NodeFS.writeFileSync(marker, "signed-in");
   write({ method: "account/login/completed", params: { loginId, success: true, error: null } });
 };
 
@@ -90,6 +95,7 @@ NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
       return write({ id, result: { status: "canceled" } });
     case "account/logout":
       signedIn = false;
+      if (marker) NodeFS.rmSync(marker, { force: true });
       return write({ id, result: {} });
     default:
       return write({ id, error: { code: -32601, message: `Method not found: ${method}` } });

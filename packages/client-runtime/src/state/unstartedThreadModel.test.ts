@@ -19,6 +19,24 @@ function codexProvider(fields: Partial<ServerProvider>): ServerProvider {
 }
 
 describe("resolveUnstartedThreadModelSelection", () => {
+  it("never replaces an explicit profile or silently selects a profile as a fallback", () => {
+    const instanceId = ProviderInstanceId.make(
+      "codex-account-01234567-1234-4123-8123-abcdef123456",
+    );
+    const chosen = { ...codex, instanceId };
+    const disabled = codexProvider({ instanceId, enabled: false });
+    expect(
+      resolveUnstartedThreadModelSelection(
+        { ...unstarted, modelSelection: chosen },
+        [disabled],
+        () => codex,
+      ),
+    ).toBe(chosen);
+    expect(resolveUnstartedThreadModelSelection(unstarted, [codexProvider({})], () => chosen)).toBe(
+      codex,
+    );
+  });
+
   it("replaces an unstarted thread's seed whose agent is not installed", () => {
     expect(resolveUnstartedThreadModelSelection(unstarted, [codexProvider({})], () => claude)).toBe(
       claude,

@@ -29,6 +29,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   isSelected: boolean;
   /** Marks this instance apart from another of the same provider. */
   showInstanceBadge: boolean;
+  showAccountName?: boolean;
   showNewBadge?: boolean;
   unavailable?: boolean;
   jumpLabel?: string | null;
@@ -74,12 +75,17 @@ export const ModelListRow = memo(function ModelListRow(props: {
           // Names the row in full on hover only when it is cut off.
           onPointerEnter={(event) => {
             const name = event.currentTarget;
-            name.title = name.scrollWidth > name.clientWidth ? getDisplayModelName(model) : "";
+            name.title =
+              name.scrollWidth > name.clientWidth
+                ? `${getDisplayModelName(model)} · ${props.providerDisplayName}`
+                : "";
           }}
         >
           {getDisplayModelName(model)}
-          {/* The logo is decorative, so name the provider for screen readers. */}
-          <span className="sr-only">, {props.providerDisplayName}</span>
+          <span className={props.showAccountName ? "text-xs text-muted-foreground" : "sr-only"}>
+            {props.showAccountName ? " · " : ", "}
+            {props.providerDisplayName}
+          </span>
         </div>
         {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
         {props.subProvider ? (

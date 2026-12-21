@@ -1,4 +1,5 @@
 import {
+  isProviderAccount,
   type ProviderAuthMethod,
   type ProviderInstanceId,
   ProviderSetupError,
@@ -52,7 +53,12 @@ const MAX_URL_LENGTH = 16_384;
 const MAX_CODE_LENGTH = 4_096;
 const SIGN_IN_HOSTS = /(?:^|\.)(?:claude\.ai|claude\.com|anthropic\.com)$/u;
 
-const AuthStatus = Schema.fromJsonString(Schema.Struct({ loggedIn: Schema.Boolean }));
+const AuthStatus = Schema.fromJsonString(
+  Schema.Struct({
+    loggedIn: Schema.Boolean,
+    authMethod: Schema.optionalKey(Schema.String),
+  }),
+);
 const decodeAuthStatus = Schema.decodeUnknownOption(AuthStatus);
 
 /** A sign-in page link the CLI printed or opened; anything else is ignored. */
@@ -134,7 +140,12 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       (result) =>
         result !== undefined &&
         result.exitCode === 0 &&
-        Option.exists(decodeAuthStatus(result.stdout), (status) => status.loggedIn),
+        Option.exists(
+          decodeAuthStatus(result.stdout),
+          (status) =>
+            status.loggedIn &&
+            (!isProviderAccount(options.instanceId) || status.authMethod === "claude.ai"),
+        ),
     ),
     Effect.orElseSucceed(() => false),
   );
@@ -317,7 +328,12 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   const controller: ProviderAuthController = yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: { owner: "provider", key: options.credentialKey },
-    methods: Effect.succeed(CLAUDE_AUTH_METHODS),
+    // Keyless Console logins can live outside CLAUDE_CONFIG_DIR and be shared with other profiles.
+    methods: Effect.succeed(
+      isProviderAccount(options.instanceId)
+        ? CLAUDE_AUTH_METHODS.filter((method) => method.id === "claudeai")
+        : CLAUDE_AUTH_METHODS,
+    ),
     defaultMethodId: "claudeai",
     authenticate,
     logout,

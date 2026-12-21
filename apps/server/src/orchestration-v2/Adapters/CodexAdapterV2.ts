@@ -150,6 +150,7 @@ import {
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
 } from "../../provider/Drivers/CodexHomeLayout.ts";
+import { accountEnvironment, isAccountHome } from "../../provider/Drivers/ProviderAccounts.ts";
 import {
   boundProviderEventForLogging,
   shouldPersistProviderEvent,
@@ -2338,14 +2339,17 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   } satisfies CodexSettings;
 
   const mergedEnvironment = yield* mergeProviderInstanceEnvironment(environment, hostEnvironment);
+  const processEnvironment = isAccountHome(settings.homePath)
+    ? accountEnvironment(mergedEnvironment, "codex", settings.homePath)
+    : mergedEnvironment;
   return yield* makeCodexAdapterV2({
     instanceId,
     settings,
     // Managed setup runs its private runtime, so only an existing Codex looks on the vendor PATH.
     environment:
       config.setupMode === "managed"
-        ? mergedEnvironment
-        : yield* withVendorCliInstallPath(mergedEnvironment),
+        ? processEnvironment
+        : yield* withVendorCliInstallPath(processEnvironment),
     clientFactory,
     digest,
     fileSystem,

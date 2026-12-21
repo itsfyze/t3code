@@ -36,6 +36,7 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
+  isProviderAccount,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type AssetCreateUrlInput,
   type AssetCreateUrlResult,
@@ -566,16 +567,24 @@ export function resolveComposerProviderSelection(input: {
     ? (input.entries.find((entry) => entry.instanceId === input.lockedInstanceId)
         ?.continuationGroupKey ?? null)
     : null;
-  // Missing metadata must not move Antigravity history into another Google profile.
-  const requiresExactInstance =
-    input.lockedProvider === "antigravity" &&
-    input.lockedInstanceId != null &&
-    lockedContinuationGroupKey === null;
+  // Explicit handoffs unlock the picker. A missing account must never move a conversation to
+  // another login, even while a provider refresh temporarily omits the original instance.
+  const pinnedInstanceId =
+    input.lockedProvider &&
+    input.lockedInstanceId &&
+    (isProviderAccount(input.lockedInstanceId) ||
+      (input.lockedProvider === "antigravity" && lockedContinuationGroupKey === null))
+      ? input.lockedInstanceId
+      : requestedInstanceId && isProviderAccount(requestedInstanceId)
+        ? requestedInstanceId
+        : undefined;
   const compatibleEntries = input.entries.filter(
     (entry) =>
       (!input.lockedProvider || entry.driverKind === input.lockedProvider) &&
       (!lockedContinuationGroupKey || entry.continuationGroupKey === lockedContinuationGroupKey) &&
-      (!requiresExactInstance || entry.instanceId === input.lockedInstanceId),
+      (pinnedInstanceId
+        ? entry.instanceId === pinnedInstanceId
+        : !isProviderAccount(entry.instanceId)),
   );
   const selectedProviderEntry =
     input.candidateInstanceIds
@@ -604,14 +613,26 @@ export function resolveComposerProviderSelection(input: {
   };
 }
 
-export function getAntigravitySendBlockReason(
+export function getProviderSendBlockReason(
   provider:
-    | Pick<ServerProvider, "driver" | "installed" | "auth" | "models" | "status">
+    | Pick<ServerProvider, "instanceId" | "driver" | "installed" | "auth" | "models" | "status">
     | null
     | undefined,
   model: string,
   resolve: MessageResolver = m,
 ): string | null {
+  if (provider && isProviderAccount(provider.instanceId)) {
+    if (
+      provider.auth.status !== "authenticated" ||
+      !provider.installed ||
+      provider.status === "error"
+    ) {
+      return resolve(msg("Check this account in provider settings before sending."));
+    }
+    if (provider.driver === "groq" && !provider.models.some((entry) => entry.slug === model)) {
+      return resolve(msg("Choose a model available to this Groq profile."));
+    }
+  }
   if (provider?.driver !== "antigravity") return null;
   if (!provider.installed) {
     return resolve(msg("Install Antigravity in provider settings before sending."));

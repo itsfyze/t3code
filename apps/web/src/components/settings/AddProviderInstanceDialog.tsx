@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { useAtomValue } from "@effect/atom-react";
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
@@ -33,6 +34,7 @@ import { cn } from "../../lib/utils";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Badge } from "../ui/badge";
@@ -59,6 +61,7 @@ import {
 import { AddProviderInstanceWizardSteps } from "./AddProviderInstanceWizardSteps";
 import { AcpRegistrySearchStep, useAcpRegistrySearch } from "./AcpRegistrySearchStep";
 import { ProviderWizardAuthenticationStep } from "./ProviderWizardAuthenticationStep";
+import { AddProviderAccountDialog } from "./AddProviderAccountDialog";
 import { resolveOfficialAcpRegistryIconUrl } from "./AcpRegistryIcon";
 import { AddManagedCodexAccountDialog } from "./CodexSetupSection";
 import { MultipleAccountsNote } from "./MultipleAccountsNote";
@@ -174,14 +177,18 @@ export function AddProviderInstanceDialog({
 
   const [wizardStep, setWizardStep] = useState(0);
   const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
+  const [addingAccount, setAddingAccount] = useState(false);
+  const supportsProviderAccounts = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.providerAccounts === true,
+  );
   // Drivers the administrator's policy leaves out are not offered at all.
   const managedPolicy = useManagedPolicy(environmentId);
-  const featuredDriverOptions = FEATURED_DRIVER_OPTIONS.filter((option) =>
-    isManagedDriverAllowed(managedPolicy, option.driverKind),
-  );
-  const moreDriverOptions = MORE_DRIVER_OPTIONS.filter((option) =>
-    isManagedDriverAllowed(managedPolicy, option.driverKind),
-  );
+  const canOfferDriver = (option: ProviderClientDefinition) =>
+    (option.driverKind !== "groq" || supportsProviderAccounts) &&
+    isManagedDriverAllowed(managedPolicy, option.driverKind);
+  const featuredDriverOptions = FEATURED_DRIVER_OPTIONS.filter(canOfferDriver);
+  const moreDriverOptions = MORE_DRIVER_OPTIONS.filter(canOfferDriver);
   const acpRegistryAllowed = isManagedDriverAllowed(managedPolicy, ACP_REGISTRY_DRIVER_KIND);
   const [driver, setDriver] = useState<ProviderDriverKind>(
     () =>
@@ -214,6 +221,7 @@ export function AddProviderInstanceDialog({
   const isAcpRegistry = driver === ACP_REGISTRY_DRIVER_KIND;
   const showRegistrySearch =
     !createdInstanceId &&
+    !addingAccount &&
     !addingChatGptAccount &&
     wizardStep === 0 &&
     !(isAcpRegistry && isManualAcpConfiguration);
@@ -287,6 +295,10 @@ export function AddProviderInstanceDialog({
 
   const applyWizardNavigation = (navigation: WizardNavigation) => {
     if (isSaving || isPreparingRegistryAgent || createdInstanceId) return;
+    if (driver === "groq") {
+      if (navigation.step !== 0 && canAddAccount && canManageProviders) setAddingAccount(true);
+      return;
+    }
     if (navigation.kind === "blocked") {
       setHasAttemptedSubmit(true);
     }
@@ -382,9 +394,16 @@ export function AddProviderInstanceDialog({
 
   // A policy that owns this driver's launch settings also rules out ChatGPT's own runtime.
   const driverLocks = managedInstanceLocks(managedPolicy, driver, m);
+  const accountDriver = (["codex", "claudeAgent", "groq"] as const).find((kind) => kind === driver);
+  const canAddAccount =
+    supportsProviderAccounts &&
+    isManagedDriverAllowed(managedPolicy, driver) &&
+    !driverLocks &&
+    accountDriver !== undefined;
 
   // `signIn` moves on to the new instance's sign-in instead of closing, as Sign in to Codex does.
   const handleSave = async ({ signIn = false } = {}) => {
+    if (driver === "groq") return;
     if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
     if (isSaving || createdInstanceId) return;
     setHasAttemptedSubmit(true);
@@ -446,6 +465,20 @@ export function AddProviderInstanceDialog({
     if (isAcpRegistry) void handleSave();
     else navigateToStep(wizardStep + 1);
   };
+
+  if (addingAccount && canAddAccount) {
+    return (
+      <AddProviderAccountDialog
+        environmentId={environmentId}
+        environmentLabel={environmentLabel}
+        driver={accountDriver}
+        driverLabel={driverOption.label}
+        onBack={() => setAddingAccount(false)}
+        onClose={() => onOpenChange(false)}
+        onCreated={(id) => onCreated?.(id, driver)}
+      />
+    );
+  }
 
   if (addingChatGptAccount) {
     return (
@@ -511,7 +544,9 @@ export function AddProviderInstanceDialog({
                   onValueChange={selectDriver}
                   aria-labelledby="add-instance-driver-label"
                 />
-                <MultipleAccountsNote environmentId={environmentId} driver={driver} />
+                {!canAddAccount && driver !== "groq" && (
+                  <MultipleAccountsNote environmentId={environmentId} driver={driver} />
+                )}
                 {offerChatGptAccount &&
                 driver === "codex" &&
                 !driverLocks?.configKeys.has("setupMode") ? (
@@ -521,7 +556,7 @@ export function AddProviderInstanceDialog({
                     className="w-fit"
                     onClick={() => setAddingChatGptAccount(true)}
                   >
-                    <T>Connect a ChatGPT account instead</T>
+                    <T>Use the managed ChatGPT runtime</T>
                   </Button>
                 ) : null}
               </div>
@@ -782,7 +817,24 @@ export function AddProviderInstanceDialog({
               >
                 {wizardStep === 0 ? gt`Cancel` : gt`Back`}
               </Button>
-              {wizardStep === 0 && driver === "codex" ? (
+              {wizardStep === 0 && canAddAccount ? (
+                <>
+                  {driver !== "groq" && (
+                    <Button variant="outline" size="sm" onClick={() => navigateToStep(1)}>
+                      <T>Configure manually</T>
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    disabled={!canManageProviders}
+                    onClick={() => setAddingAccount(true)}
+                  >
+                    {driver === "groq"
+                      ? gt`Add Groq profile`
+                      : gt`Add ${{ provider: driverOption.label }} account`}
+                  </Button>
+                </>
+              ) : wizardStep === 0 && driver === "codex" ? (
                 <>
                   <Button variant="outline" size="sm" onClick={() => navigateToStep(1)}>
                     <T>Configure manually</T>

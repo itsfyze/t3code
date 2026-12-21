@@ -1,5 +1,6 @@
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
+  isProviderAccount,
   type ProviderInstanceId,
   type EnvironmentId,
   type ProviderDriverKind,
@@ -171,18 +172,28 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       options: selectedInstanceOptions,
     }) ??
     retainedModelWhileProviderLocked(activeEntry, props.model) ??
-    (activeEntry?.driverKind === "opencode" || activeEntry?.driverKind === "antigravity"
+    (activeEntry?.driverKind === "opencode" ||
+    activeEntry?.driverKind === "groq" ||
+    activeEntry?.driverKind === "antigravity"
       ? undefined
       : selectedInstanceOptions[0]);
-  const triggerTitle = selectedModel
+  const accountLabel =
+    activeEntry && isProviderAccount(activeInstanceId) ? activeEntry.displayName : null;
+  const modelTitle = selectedModel
     ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
     : props.model === ANTIGRAVITY_DEFAULT_MODEL
       ? gt`Choose model`
       : props.model || gt`Choose model`;
+  const triggerTitle = accountLabel ? `${accountLabel} · ${modelTitle}` : modelTitle;
   const withUnavailable = (model: string, isUnavailable: boolean | undefined) =>
     isUnavailable ? gt`${{ model }} (Unavailable)` : model;
   const triggerLabel = selectedModel
-    ? withUnavailable(getDisplayModelName(selectedModel), selectedModel.isUnavailable)
+    ? withUnavailable(
+        accountLabel
+          ? `${accountLabel} · ${getDisplayModelName(selectedModel)}`
+          : getDisplayModelName(selectedModel),
+        selectedModel.isUnavailable,
+      )
     : triggerTitle;
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
@@ -247,15 +258,24 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       model: selection.model,
       options: props.modelOptionsByInstance.get(selection.instanceId) ?? [],
     });
+    const prefix =
+      entry && isProviderAccount(selection.instanceId) ? `${entry.displayName} · ` : "";
     return {
       ...selection,
       entry,
-      label: model
-        ? withUnavailable(getTriggerDisplayModelName(model, entry?.driverKind), model.isUnavailable)
-        : selection.model,
-      fullLabel: model
-        ? withUnavailable(getDisplayModelName(model), model.isUnavailable)
-        : selection.model,
+      label:
+        prefix +
+        (model
+          ? withUnavailable(
+              getTriggerDisplayModelName(model, entry?.driverKind),
+              model.isUnavailable,
+            )
+          : selection.model),
+      fullLabel:
+        prefix +
+        (model
+          ? withUnavailable(getDisplayModelName(model), model.isUnavailable)
+          : selection.model),
     };
   });
   const multipleLabel = selectedEntries
@@ -492,7 +512,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         touchBackdrop
       >
         {props.effortColumn ? (
-          <DockedPickerContext value={{ modelLabel: triggerTitle }}>
+          <DockedPickerContext value={{ modelLabel: modelTitle }}>
             <div className="flex max-h-(--available-height) flex-col">
               {/* One fixed height, so a model with more options never resizes the popup. Short
                   windows shrink it and keep the footer. */}

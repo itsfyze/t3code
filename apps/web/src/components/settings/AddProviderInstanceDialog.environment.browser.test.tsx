@@ -8,12 +8,26 @@ const actions = vi.hoisted(() => ({
   toast: vi.fn(),
   onOpenChange: vi.fn(),
   canManageProviders: true,
+  supportsAccounts: true,
 }));
 const settingsHooks = vi.hoisted(() => ({
   read: vi.fn(() => ({ providerInstances: {} })),
   mutate: vi.fn(),
   useMutation: vi.fn(),
 }));
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const config = Atom.make({ environment: { capabilities: { providerAccounts: true } } });
+  const legacy = Atom.make({ environment: { capabilities: {} } });
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: (() => (actions.supportsAccounts ? config : legacy)) as never,
+    },
+  };
+});
 const preparedAgent = vi.hoisted((): AcpRegistrySearchAgent => ({
   id: "kilo",
   name: "Kilo Code",
@@ -127,6 +141,7 @@ const signInStep = () => document.querySelector('[aria-label="Sign-in step"]');
 
 function setup() {
   actions.canManageProviders = true;
+  actions.supportsAccounts = true;
   actions.toast.mockReset();
   actions.onOpenChange.mockReset();
   settingsHooks.read.mockReset().mockReturnValue({ providerInstances: {} });
@@ -135,6 +150,80 @@ function setup() {
 }
 
 describe("AddProviderInstanceDialog environment routing", () => {
+  it("does not submit isolated credentials to a legacy server", async () => {
+    setup();
+    actions.supportsAccounts = false;
+    await using screen = await render(dialog());
+    await userEvent.click(screen.getByRole("radio", { name: "Codex" }));
+    expect(document.body.textContent).not.toContain("Add Codex account");
+    expect(document.body.textContent).not.toContain("Groq");
+    expect(button("Configure manually")).toBeDefined();
+    expect(settingsHooks.mutate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["codex", "Codex"],
+    ["claudeAgent", "Claude"],
+  ])(
+    "creates an independent %s account and routes sign-in to that instance only",
+    async (driver, label) => {
+      setup();
+      settingsHooks.read.mockReturnValue({
+        providerInstances: {
+          previous: { driver, displayName: "Personal", config: { homePath: "shared" } },
+        },
+      });
+      await using screen = await render(dialog());
+      await userEvent.click(screen.getByRole("radio", { name: label }));
+      await click(`Add ${label} account`);
+      await type("#account-name", "personal");
+      expect(button("Continue to sign-in").disabled).toBe(true);
+      await type("#account-name", "Work");
+      await click("Continue to sign-in");
+      expect(settingsHooks.mutate).toHaveBeenCalledOnce();
+      const mutation = settingsHooks.mutate.mock.calls[0]![0];
+      expect(mutation.operation).toBe("create");
+      expect(mutation.instanceId).toMatch(new RegExp(`^${driver}-account-[a-f0-9-]{36}$`));
+      expect(mutation.instance).toEqual({
+        driver,
+        displayName: "Work",
+        enabled: true,
+        usageAccess: "denied",
+        config: {
+          enabled: true,
+          homePath: `~/.t3/accounts/${mutation.instanceId}`,
+          ...(driver === "codex" ? { setupMode: "existing" } : {}),
+        },
+      });
+      expect(signInStep()?.textContent).toContain(`remote-device/${mutation.instanceId}`);
+    },
+  );
+
+  it("keeps a Groq key out of the label and error UI and clears a rejected key", async () => {
+    setup();
+    settingsHooks.mutate.mockResolvedValueOnce({ _tag: "Failure" });
+    await using screen = await render(dialog());
+    await userEvent.click(screen.getByRole("radio", { name: "Groq" }));
+    await click("Add Groq profile");
+    await type("#account-name", "Team");
+    expect(input("#groq-key").type).toBe("password");
+    await type("#groq-key", "synthetic-test-value");
+    await click("Save and check key");
+    expect(settingsHooks.mutate).toHaveBeenCalledWith({
+      operation: "create",
+      instanceId: expect.stringMatching(/^groq-account-/),
+      instance: {
+        driver: "groq",
+        displayName: "Team",
+        enabled: true,
+        config: { enabled: true, apiKey: "synthetic-test-value" },
+      },
+    });
+    expect(input("#groq-key").value).toBe("");
+    expect(document.body.textContent).not.toContain("synthetic-test-value");
+    expect(document.body.textContent).toContain("Could not save the account");
+  });
+
   it("chooses an unused identity for another account without replacing configured instances", async () => {
     setup();
     settingsHooks.read.mockReturnValue({

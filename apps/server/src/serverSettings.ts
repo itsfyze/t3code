@@ -22,6 +22,7 @@ import {
   type ManagedPolicySummary,
   globalIdleCompaction,
   isSecretReference,
+  isProviderAccount,
   type SecretReference,
   withIdleCompaction,
 } from "@t3tools/contracts";
@@ -62,6 +63,7 @@ import {
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import { protectProviderKey, readProviderKey } from "./auth/ProviderKeyProtection.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
@@ -768,6 +770,7 @@ function resolveTextGenerationProvider(
   isDriverAllowed: DriverAllowed = anyDriver,
 ): ServerSettings {
   const selection = settings.textGenerationModelSelection;
+  if (isProviderAccount(selection.instanceId)) return settings;
   return isModelSelectionProviderEnabled(settings, selection) &&
     isDriverAllowed(
       settings.providerInstances[selection.instanceId]?.driver ??
@@ -927,6 +930,11 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
+  const saveSecret = (slot: string, bytes: Uint8Array) =>
+    protectProviderKey(slot, bytes).pipe(
+      Effect.provideService(Path.Path, pathService),
+      Effect.flatMap((value) => secretStore.set(slot, value)),
+    );
   const sql = yield* SqlClient.SqlClient;
   const {
     settings: managed,
@@ -1019,16 +1027,14 @@ const make = Effect.gen(function* () {
       });
       const moved = new Set<string>();
       for (const secret of pending) {
-        const stored = yield* secretStore
-          .set(secret.secretName, textEncoder.encode(secret.value))
-          .pipe(
-            Effect.as(true),
-            Effect.catch(() =>
-              Effect.logWarning("failed to move a settings secret into the secret store").pipe(
-                Effect.as(false),
-              ),
+        const stored = yield* saveSecret(secret.secretName, textEncoder.encode(secret.value)).pipe(
+          Effect.as(true),
+          Effect.catch(() =>
+            Effect.logWarning("failed to move a settings secret into the secret store").pipe(
+              Effect.as(false),
             ),
-          );
+          ),
+        );
         if (stored) moved.add(secret.secretName);
       }
       const withMoved =
@@ -1221,7 +1227,13 @@ const make = Effect.gen(function* () {
         );
         storedSecrets.set(
           secret.secretName,
-          Option.isSome(value) ? textDecoder.decode(value.value) : "",
+          Option.isSome(value)
+            ? textDecoder.decode(
+                yield* readProviderKey(secret.secretName, value.value).pipe(
+                  Effect.provideService(Path.Path, pathService),
+                ),
+              )
+            : "",
         );
       }
       const mcpSecrets = new Map<string, string>();
@@ -1449,7 +1461,7 @@ const make = Effect.gen(function* () {
             applied.push({ ...change, previousValue });
             yield* (
               value !== undefined
-                ? secretStore.set(change.secretName, value)
+                ? saveSecret(change.secretName, value)
                 : secretStore.remove(change.secretName)
             ).pipe(
               Effect.mapError(

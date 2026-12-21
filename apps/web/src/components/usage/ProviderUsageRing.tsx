@@ -45,7 +45,9 @@ function Ring({ radius, reading }: { radius: number; reading: WindowReading }) {
   );
 }
 
-export function UsageLogo({ account }: { account: SidebarLimitAccount }) {
+type RingAccount = Pick<SidebarLimitAccount, "driver" | "displayName" | "accentColor" | "iconUrl">;
+
+export function UsageLogo({ account }: { account: RingAccount }) {
   return (
     <ProviderInstanceIcon
       driverKind={account.driver}
@@ -66,7 +68,7 @@ export function ProviderUsageRing({
   color,
   stale,
 }: {
-  account: SidebarLimitAccount;
+  account: RingAccount;
   session: WindowReading;
   weekly: WindowReading;
   color: string;

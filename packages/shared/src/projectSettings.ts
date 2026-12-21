@@ -1,4 +1,5 @@
 import {
+  isProviderAccount,
   type DisabledSkills,
   type DisabledSkillsProjectOverride,
   type McpServerConfig,
@@ -162,6 +163,7 @@ function resolveProjectOverrides(
       (key === "textGenerationModelSelection" || key === "defaultModelSelection") &&
       value !== undefined &&
       value !== null &&
+      !isProviderAccount((value as ModelSelection).instanceId) &&
       !(
         key === "textGenerationModelSelection"
           ? resolveTextGenerationSelectionEnabled
@@ -189,7 +191,10 @@ function resolveProjectOverrides(
     sources[key] = "project";
   }
   const textGeneration = effective.textGenerationModelSelection as ModelSelection;
-  if (!resolveTextGenerationSelectionEnabled(settings, projectId, textGeneration.instanceId)) {
+  if (
+    !isProviderAccount(textGeneration.instanceId) &&
+    !resolveTextGenerationSelectionEnabled(settings, projectId, textGeneration.instanceId)
+  ) {
     const fallback = fallbackTextGenerationModelSelection(
       settings.providerInstances,
       (instanceId) => resolveProjectProviderInstanceEnabled(settings, projectId, instanceId),

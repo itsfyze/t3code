@@ -1,4 +1,5 @@
 import {
+  isProviderAccount,
   ProviderSetupError,
   type ProviderAuthMethod,
   type ProviderInstanceId,
@@ -92,7 +93,7 @@ export const makeCodexCliAuth = Effect.fn("makeCodexCliAuth")(function* (options
           failure("verify", "Codex could not confirm the sign-in. Try again.", cause),
         ),
       );
-    if (!read.account)
+    if (!read.account || (isProviderAccount(options.instanceId) && read.account.type !== "chatgpt"))
       return yield* failure("verify", "Codex did not report a signed-in account. Start again.");
     yield* options.onChanged;
   });
@@ -219,7 +220,11 @@ export const makeCodexCliAuth = Effect.fn("makeCodexCliAuth")(function* (options
   return yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: { owner: "provider", key: options.credentialKey },
-    methods: Effect.succeed(METHODS),
+    methods: Effect.succeed(
+      isProviderAccount(options.instanceId)
+        ? METHODS.filter((method) => method.id === "chatgpt")
+        : METHODS,
+    ),
     defaultMethodId: "chatgpt",
     authenticate,
     logout,

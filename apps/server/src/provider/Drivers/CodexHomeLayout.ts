@@ -7,6 +7,7 @@ import * as PlatformError from "effect/PlatformError";
 
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isAccountHome } from "./ProviderAccounts.ts";
 
 export interface CodexHomeLayout {
   readonly mode: "direct" | "authOverlay";
@@ -86,6 +87,15 @@ const quoteCliArg = (value: string) => `"${value.replace(/["\\$`]/g, "\\$&")}"`;
 
 export function codexHomeLaunchArgs(path: Path.Path, layout: CodexHomeLayout, launchArgs: string) {
   const homePath = layout.effectiveHomePath;
+  if (layout.mode === "direct" && isAccountHome(homePath)) {
+    return [
+      'cli_auth_credentials_store="auto"',
+      'forced_login_method="chatgpt"',
+      'model_provider="openai"',
+    ]
+      .map((setting) => `-c ${quoteCliArg(setting)}`)
+      .join(" ");
+  }
   if (layout.mode !== "authOverlay" || homePath === undefined) return launchArgs;
   const source = path.join(homePath, ".tmp", "bundled-marketplaces", BUNDLED_MARKETPLACE);
   const setting = `marketplaces.${BUNDLED_MARKETPLACE}.source=${JSON.stringify(source)}`;
