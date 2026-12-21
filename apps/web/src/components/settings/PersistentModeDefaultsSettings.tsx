@@ -1,3 +1,4 @@
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { PERSISTENT_MODE_PRESETS, type PersistentModePreset } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
@@ -5,6 +6,8 @@ import { loadPersistentModeDefaults, savePersistentModeDefaults } from "../chat/
 
 export function PersistentModeDefaultsSettings() {
   const gt = useGT();
+  const label = (preset: PersistentModePreset) =>
+    preset === "custom" ? gt`Custom` : preset === "unlimited" ? gt`Unlimited` : preset;
   const [defaults, setDefaults] = useState(loadPersistentModeDefaults);
   const custom = defaults.customDuration ?? { days: 0, hours: 1, minutes: 0 };
   const update = (preset: PersistentModePreset, duration = custom) => {
@@ -17,17 +20,27 @@ export function PersistentModeDefaultsSettings() {
     <div className="space-y-3 px-4 py-3 text-sm">
       <label className="flex items-center justify-between gap-3">
         <T>Default maximum runtime</T>
-        <select
-          className="rounded-md border border-border bg-background px-2 py-1"
+        <Select
           value={defaults.preset}
-          onChange={(event) => update(event.target.value as PersistentModePreset)}
+          onValueChange={(value) => {
+            if (value !== null) update(value);
+          }}
         >
-          {PERSISTENT_MODE_PRESETS.map((preset) => (
-            <option key={preset} value={preset}>
-              {preset === "custom" ? gt`Custom` : preset === "unlimited" ? gt`Unlimited` : preset}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            size="sm"
+            className="w-auto min-w-28"
+            aria-label={gt`Default maximum runtime`}
+          >
+            <SelectValue>{label(defaults.preset)}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {PERSISTENT_MODE_PRESETS.map((preset) => (
+              <SelectItem key={preset} value={preset}>
+                {label(preset)}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
       </label>
       {defaults.preset === "custom" ? (
         <div className="grid grid-cols-3 gap-2">

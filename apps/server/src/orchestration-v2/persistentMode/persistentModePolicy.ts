@@ -539,7 +539,7 @@ export function buildPersistentContinuationPrompt(session: PersistentModeSession
 export function buildPersistentVerificationPrompt(session: PersistentModeSession): string {
   const lines: string[] = [
     `[Persistent Mode. Verification Pass (Iteration ${session.iteration + 1})]`,
-    "Before finishing, verify the implementation quality and every acceptance criterion against the original objective.",
+    "Verify the outcome and acceptance criteria. If complete, write the final answer directly to the user and summarize the outcome of the original request. Keep orchestration details in the verification marker.",
     "Run relevant checks/tests if applicable, fix any remaining gaps, and confirm there are no regressions.",
   ];
   if (session.objective.trim()) {

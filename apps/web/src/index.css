@@ -2956,7 +2956,7 @@ code {
 .persistent-mode-pill[data-status="running"],
 .persistent-mode-pill[data-status="verifying"],
 .persistent-mode-pill[data-status="continuing"] {
-  border-color: color-mix(in srgb, #a855f7 26%, var(--border));
+  border-color: var(--border);
 }
 .persistent-mode-pill[data-status="failed"],
 .persistent-mode-pill[data-status="runtime_limit_reached"] {
@@ -2971,7 +2971,7 @@ code {
 .persistent-mode-infinity {
   width: 1.35rem;
   height: 0.8rem;
-  color: #b07cff;
+  color: var(--muted-foreground);
   filter: drop-shadow(0 0 0 transparent);
   transition:
     filter 180ms ease,
@@ -2980,7 +2980,6 @@ code {
 }
 .persistent-mode-infinity--active {
   opacity: 1;
-  filter: drop-shadow(0 0 6px rgb(168 85 247 / 0.45));
   animation: persistent-mode-infinity-pulse 1.8s ease-in-out infinite;
 }
 
@@ -2988,12 +2987,10 @@ code {
   0%,
   100% {
     opacity: 0.78;
-    filter: drop-shadow(0 0 4px rgb(168 85 247 / 0.28));
     transform: scale(1);
   }
   50% {
     opacity: 1;
-    filter: drop-shadow(0 0 8px rgb(168 85 247 / 0.55));
     transform: scale(1.04);
   }
 }

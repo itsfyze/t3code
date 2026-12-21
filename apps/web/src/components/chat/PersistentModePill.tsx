@@ -37,7 +37,7 @@ const SHORT_PRESET_LABELS: Record<PersistentModePreset, string> = {
   unlimited: "Unlimited",
 };
 
-/** Subtle purple infinity icon inspired by the attached Codex pill reference. */
+/** Compact infinity icon inspired by the attached Codex pill reference. */
 function InfinityGlyph({ active }: { readonly active: boolean }) {
   return (
     <svg
@@ -137,7 +137,7 @@ export const PersistentModePill = memo(function PersistentModePill({
               className={cn(
                 "grid size-7 shrink-0 place-items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 session.config.enabled
-                  ? "border-primary/50 bg-primary/15"
+                  ? "border-border bg-muted"
                   : "border-transparent hover:bg-muted",
               )}
               onClick={() => {
@@ -363,7 +363,7 @@ export const PersistentModePill = memo(function PersistentModePill({
                         className={cn(
                           "rounded-md border px-1.5 py-1 text-xs font-medium transition-colors",
                           selected
-                            ? "border-primary/60 bg-primary/20 text-foreground"
+                            ? "border-border bg-muted text-foreground"
                             : "border-border/70 bg-muted/30 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                         )}
                       >

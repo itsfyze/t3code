@@ -20242,6 +20242,7 @@
   "aefb897336d83a00": "Use these rules for this project.",
   "4b79ca149209a529": "Use each machine's worktree cleanup settings.",
   "7d8ffe2859155d11": "Custom",
+  "9d0352ba41dab162": "Default maximum runtime",
   "16dfb117bdb88a63": "Default maximum runtime",
   "3bb2c9c700e110cb": "Enter at least one minute to save a custom runtime.",
   "152b32038c047f5d": "Delete worktrees with deleted threads",

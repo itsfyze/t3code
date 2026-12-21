@@ -661,6 +661,18 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         : [],
     ),
   );
+  const internalMessage = (id: string) => id.startsWith("message:persistent-continue:");
+  const supersededRuns = new Set<RunId>();
+  const internalRuns = new Set<RunId>();
+  let precedingRun: RunId | null = null;
+  for (const { item } of input.visibleTurnItems) {
+    if (item.type !== "user_message" || item.runId === null) continue;
+    if (internalMessage(item.messageId)) {
+      internalRuns.add(item.runId);
+      if (precedingRun !== null && precedingRun !== item.runId) supersededRuns.add(precedingRun);
+    }
+    precedingRun = item.runId;
+  }
   for (const row of input.visibleTurnItems) {
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
@@ -700,10 +712,25 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
     if (item.type === "user_message" || item.type === "assistant_message") {
+      committedMessageIds.add(item.messageId);
+      if (item.type === "user_message" && internalMessage(item.messageId)) continue;
+      let text = item.text;
+      if (item.type === "assistant_message") {
+        const internal = item.runId !== null && internalRuns.has(item.runId);
+        if (item.runId !== null && supersededRuns.has(item.runId)) continue;
+        if (internal && (item.streaming || item.status === "running")) continue;
+        if (internal && /\[PERSISTENT_STATUS:\s*CONTINUE\]/i.test(text)) continue;
+        if (internal)
+          text = text
+            .replace(/\[PERSISTENT_PLAN\][\s\S]*?(?:\[\/PERSISTENT_PLAN\]|$)/gi, "")
+            .replace(/\[PERSISTENT_(?:VERIFICATION|STATUS):[^\]\n]*(?:\]|$)/gi, "")
+            .trim();
+        if (!text && item.text) continue;
+      }
       const message: ChatMessage = {
         id: item.messageId,
         role: item.type === "user_message" ? "user" : "assistant",
-        text: item.text,
+        text,
         ...(item.type === "user_message" && item.context ? { context: item.context } : {}),
         ...((item.attachments?.length ?? 0) > 0
           ? {
@@ -861,7 +888,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     ...foldedAnswerRunIdByMessageId.keys(),
   ]);
   for (const message of input.anchoredMessages ?? []) {
-    if (retainedMessageIds.has(message.id)) continue;
+    if (internalMessage(message.id) || retainedMessageIds.has(message.id)) continue;
     retainedMessageIds.add(message.id);
     const entry: TimelineEntry = {
       id: message.id,

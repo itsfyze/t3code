@@ -705,6 +705,78 @@ describe("V2 session presentation", () => {
     }
   });
 
+  it("shows the final persistent response without internal prompts or markers", () => {
+    const threadId = ThreadId.make("persistent-transcript");
+    const messageItem = (input: {
+      readonly id: string;
+      readonly role: "user" | "assistant";
+      readonly createdAt: string;
+      readonly ordinal: number;
+    }): OrchestrationV2TurnItem => {
+      const timestamp = DateTime.makeUnsafe(input.createdAt);
+      const common = {
+        id: TurnItemId.make(`item-${input.id}`),
+        threadId,
+        runId: RunId.make(`run-${input.ordinal}`),
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: input.ordinal,
+        status: "completed" as const,
+        title: null,
+        startedAt: timestamp,
+        completedAt: timestamp,
+        updatedAt: timestamp,
+        messageId: MessageId.make(input.id),
+        text: input.id,
+      };
+      return input.role === "user"
+        ? {
+            ...common,
+            type: "user_message",
+            inputIntent: "turn_start",
+            attachments: [],
+            createdBy: "user",
+            creationSource: "web",
+          }
+        : { ...common, type: "assistant_message", streaming: false };
+    };
+    const date = "2026-08-29T00:00:01Z";
+    const original = messageItem({ id: "task", role: "user", createdAt: date, ordinal: 1 });
+    const interim = messageItem({ id: "interim", role: "assistant", createdAt: date, ordinal: 1 });
+    const internal = messageItem({
+      id: "message:persistent-continue:test:verify",
+      role: "user",
+      createdAt: date,
+      ordinal: 2,
+    });
+    const final = messageItem({ id: "final", role: "assistant", createdAt: date, ordinal: 2 });
+    if (final.type !== "assistant_message") throw new Error("Expected assistant fixture");
+    const items = [
+      original,
+      interim,
+      internal,
+      {
+        ...final,
+        text: "Task finished.\n[PERSISTENT_VERIFICATION: passed]\n[PERSISTENT_STATUS: COMPLETE]",
+      },
+    ];
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      optimisticMessages: [],
+      visibleTurnItems: items.map((item, position) => ({
+        position,
+        visibility: "local",
+        sourceThreadId: threadId,
+        sourceItemId: item.id,
+        item,
+      })),
+    });
+    expect(
+      entries.flatMap((entry) => (entry.kind === "message" ? [entry.message.text] : [])),
+    ).toEqual(["task", "Task finished."]);
+  });
   it("anchors feedback before later committed turns without reordering canonical history", () => {
     const threadId = ThreadId.make("thread-feedback-order");
     const messageItem = (input: {
