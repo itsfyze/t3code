@@ -34,7 +34,6 @@ jobs:
     timeout-minutes: 120
     env:
       T3CODE_TELEMETRY_CHANNEL: dev
-      T3CODE_ALLOW_MISSING_APPLE_SPEECH: "1"
     steps:
       # This repository is public, so Git needs no credentials. checkout's
       # credential cleanup runs submodule foreach even with submodules disabled,
@@ -61,6 +60,20 @@ jobs:
 
       - name: Install bundle dependencies
         run: vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Select Xcode 26+
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Available Xcodes:"
+          ls /Applications | grep '^Xcode' || true
+          XCODE_APP=$(ls /Applications | grep -E '^Xcode_26' | sort -V | tail -n1 || true)
+          if [[ -z "$XCODE_APP" ]]; then
+            echo "No Xcode 26+ found on runner." >&2
+            exit 1
+          fi
+          sudo xcode-select -s "/Applications/$XCODE_APP"
+          xcodebuild -version
 
       # The runner is arm64; the x64 DMG is cross-built with Rosetta for
       # electron-builder's x64 bytecode generation step.
