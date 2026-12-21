@@ -20,7 +20,7 @@ import { memo, useState } from "react";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
-import { usePersistentMode } from "./usePersistentMode";
+import { loadPersistentModeDefaults, usePersistentMode } from "./usePersistentMode";
 
 const SHORT_PRESET_LABELS: Record<PersistentModePreset, string> = {
   "15m": "15m",
@@ -67,9 +67,11 @@ function InfinityGlyph({ active }: { readonly active: boolean }) {
 export const PersistentModePill = memo(function PersistentModePill({
   environmentId,
   threadId,
+  placement = "timer",
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId | null;
+  readonly placement?: "timer" | "picker";
 }) {
   const gt = useGT();
   const {
@@ -88,7 +90,7 @@ export const PersistentModePill = memo(function PersistentModePill({
   const [draftCustom, setDraftCustom] = useState<PersistentModeCustomDuration | null>(null);
   const [instruction, setInstruction] = useState("");
   const [editingCustom, setEditingCustom] = useState(false);
-  const [objective, setObjective] = useState("");
+
   const session = remoteSession ?? {
     config: { ...DEFAULT_PERSISTENT_MODE_CONFIG, ...defaults },
     status: "idle" as const,
@@ -97,6 +99,7 @@ export const PersistentModePill = memo(function PersistentModePill({
     activeElapsedMs: 0,
     activeStartedAt: null,
     providerCompatibility: null,
+    modelSelection: undefined,
     lastError: null,
     endReason: null,
   };
@@ -110,8 +113,59 @@ export const PersistentModePill = memo(function PersistentModePill({
   const status = session.status;
   const active =
     connected && session.activeStartedAt !== null && isPersistentActiveClockStatus(status);
-  const showTimer = session.config.enabled && status !== "idle";
   const terminal = isPersistentTerminalStatus(status);
+  const inPicker = placement === "picker";
+  const showTimer = session.config.enabled && active;
+  if (inPicker)
+    return (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={gt`Persistent mode`}
+                aria-pressed={session.config.enabled}
+                disabled={pending || !connected}
+                className={cn(
+                  "grid size-7 shrink-0 place-items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  session.config.enabled
+                    ? "border-primary/50 bg-primary/15"
+                    : "border-transparent hover:bg-muted",
+                )}
+                onClick={() => {
+                  const config = session.config.enabled
+                    ? session.config
+                    : loadPersistentModeDefaults();
+                  void configure({
+                    enabled: !session.config.enabled,
+                    preset: config.preset,
+                    customDuration: config.customDuration,
+                  });
+                }}
+              >
+                <InfinityGlyph active={false} />
+              </button>
+            }
+          />
+          <TooltipPopup>
+            <T>Persistent mode</T>
+          </TooltipPopup>
+        </Tooltip>
+        {status === "paused" && session.modelSelection ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void control("resume")}
+            aria-label={gt`Resume persistent mode`}
+            className="rounded-md p-1 hover:bg-muted"
+          >
+            <PlayIcon className="size-4" />
+          </button>
+        ) : null}
+      </>
+    );
+  if (!showTimer) return null;
   const elapsedMs = computePersistentActiveElapsedMs(session, nowMs);
   const elapsedLabel = formatPersistentElapsed(elapsedMs);
   const maxRuntimeLabel =
@@ -160,27 +214,23 @@ export const PersistentModePill = memo(function PersistentModePill({
       data-status={status}
       aria-label={gt`Persistent mode settings`}
       className={cn(
-        "persistent-mode-pill group inline-flex h-8 items-center gap-2 rounded-full px-3.5 leading-none font-medium select-none",
+        "persistent-mode-pill group inline-flex h-7 items-center gap-1.5 rounded-full px-3 leading-none font-medium select-none",
         "transition-[transform,opacity,background-color,border-color] duration-200 ease-out",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
       )}
     >
       <InfinityGlyph active={active} />
-      {showTimer ? (
-        <>
-          <span className="text-foreground">{statusText}</span>
-          <span className="persistent-mode-pill-elapsed tabular-nums">{elapsedLabel}</span>
-        </>
-      ) : (
-        <span>{gt`Persistent mode`}</span>
-      )}
+      <span className="text-foreground">
+        <T>Working</T>
+      </span>
+      <span className="persistent-mode-pill-elapsed tabular-nums">{elapsedLabel}</span>
     </button>
   );
 
   return (
     <div
       data-slot="persistent-mode-pill-host"
-      className="pointer-events-none mb-2 flex w-full justify-center"
+      className="pointer-events-none relative mx-auto mb-2 flex w-full justify-center"
     >
       <div className="pointer-events-auto">
         <Popover open={open} onOpenChange={setOpen}>
@@ -234,36 +284,8 @@ export const PersistentModePill = memo(function PersistentModePill({
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => {
-                    void configure({
-                      enabled: !session.config.enabled,
-                      preset: session.config.preset,
-                      customDuration: session.config.customDuration,
-                    });
-                  }}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                    session.config.enabled
-                      ? "border-primary/50 bg-primary/15 text-foreground"
-                      : "border-border bg-muted/50 text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {session.config.enabled ? gt`On` : gt`Off`}
-                </button>
               </div>
 
-              {session.config.enabled && (terminal || status === "idle") ? (
-                <input
-                  className="h-7 rounded border border-border bg-background px-2"
-                  aria-label={gt`Objective`}
-                  placeholder={gt`Enter an objective, or send a message to begin`}
-                  value={objective}
-                  onChange={(event) => setObjective(event.target.value)}
-                />
-              ) : null}
               <div className="flex items-center gap-1.5">
                 {session.config.enabled &&
                 (active || status === "rate_limited" || status === "waiting_for_approval") ? (
@@ -276,18 +298,15 @@ export const PersistentModePill = memo(function PersistentModePill({
                     <PauseIcon className="size-3.5" />
                     <T>Pause</T>
                   </button>
-                ) : session.config.enabled &&
-                  (status === "paused" || status === "idle" || terminal) ? (
+                ) : session.config.enabled && status === "paused" && session.modelSelection ? (
                   <button
                     type="button"
-                    disabled={pending || (status !== "paused" && !objective.trim())}
-                    onClick={() =>
-                      void control(status === "paused" ? "resume" : "start", undefined, objective)
-                    }
+                    disabled={pending}
+                    onClick={() => void control("resume")}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-primary/40 bg-primary/15 px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-primary/25"
                   >
                     <PlayIcon className="size-3.5" />
-                    {status === "paused" ? gt`Resume` : gt`Start`}
+                    <T>Resume</T>
                   </button>
                 ) : null}
                 {session.config.enabled && !terminal && status !== "idle" ? (

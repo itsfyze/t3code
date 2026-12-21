@@ -93,9 +93,7 @@ export function usePersistentMode(input: {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [defaults, setDefaults] = useState<PersistentModeDefaults>(() =>
-    loadPersistentModeDefaults(),
-  );
+  const [defaults] = useState<PersistentModeDefaults>(() => loadPersistentModeDefaults());
   const mountedRef = useRef(true);
   const mutation = useRef(0);
 
@@ -167,15 +165,6 @@ export function usePersistentMode(input: {
     readonly verifyBeforeComplete?: boolean;
     readonly autoCompact?: boolean;
   }) => {
-    const nextDefaults: PersistentModeDefaults = {
-      preset: params.preset,
-      customDuration: params.preset === "custom" ? (params.customDuration ?? null) : null,
-      verifyBeforeComplete: params.verifyBeforeComplete ?? defaults.verifyBeforeComplete,
-      autoCompact: params.autoCompact ?? defaults.autoCompact,
-    };
-    setDefaults(nextDefaults);
-    savePersistentModeDefaults(nextDefaults);
-
     if (!threadId || mutation.current % 2 !== 0) return null;
     mutation.current++;
     setPending(true);
@@ -223,14 +212,6 @@ export function usePersistentMode(input: {
     preset: PersistentModePreset,
     customDuration?: PersistentModeCustomDuration | null,
   ) => {
-    const nextDefaults: PersistentModeDefaults = {
-      ...defaults,
-      preset,
-      customDuration: preset === "custom" ? (customDuration ?? null) : null,
-    };
-    setDefaults(nextDefaults);
-    savePersistentModeDefaults(nextDefaults);
-
     if (!threadId || mutation.current % 2 !== 0) return null;
     mutation.current++;
     setPending(true);

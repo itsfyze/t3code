@@ -778,7 +778,7 @@ export const make = Effect.gen(function* () {
     return threadLocks.withLock(
       event.threadId,
       Effect.gen(function* () {
-        const session = yield* store.get(event.threadId);
+        let session = yield* store.get(event.threadId);
         if (!session || !session.config.enabled) return;
         const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
         const now = isoNow(nowMs);
@@ -832,9 +832,22 @@ export const make = Effect.gen(function* () {
 
         const run = event.payload;
         if (run.status === "starting" || run.status === "running") {
-          if (isPersistentTerminalStatus(session.status)) return;
           if (session.status === "paused" || session.status === "waiting_for_approval") return;
-          if (session.lastRunId === run.id && session.activeStartedAt !== null) return;
+          if (session.lastRunId === run.id) return;
+          if (session.status === "idle" || isPersistentTerminalStatus(session.status)) {
+            const records = yield* projections
+              .getThreadRecords(event.threadId, ["messages"])
+              .pipe(Effect.option);
+            if (records._tag === "None") return;
+            const message = records.value.messages.find((item) => item.id === run.userMessageId);
+            if (message?.role !== "user" || message.createdBy !== "user" || !message.text.trim())
+              return;
+            session = {
+              ...makeDefaultSession(event.threadId, nowMs),
+              config: session.config,
+              objective: message.text,
+            };
+          }
           const { firstUserText } = session.objective
             ? { firstUserText: session.objective }
             : yield* readLatestAssistantTextAndObjective(event.threadId, run.id, run.userMessageId);

@@ -1,5 +1,6 @@
 import {
   CommandId,
+  MessageId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -44,12 +45,19 @@ const testLayer = PersistentModeService.layer.pipe(
 );
 
 it.layer(testLayer)("Persistent Mode watchdog", (it) => {
-  it.effect("records expiry and interrupts its starting continuation", () =>
+  it.effect("arms a draft, starts on a normal user message, and interrupts at the limit", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const projection = yield* ProjectionStore.ProjectionStoreV2;
       const service = yield* PersistentModeService.PersistentModeService;
       const threadId = ThreadId.make("thread:persistent-mode-watchdog");
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "custom",
+        customDuration: { days: 0, hours: 0, minutes: 1 },
+      });
+      assert.equal((yield* service.get(threadId))?.status, "idle");
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("persistent-mode:thread-create"),
@@ -64,24 +72,21 @@ it.layer(testLayer)("Persistent Mode watchdog", (it) => {
         createdBy: "user",
         creationSource: "web",
       });
-      yield* service.configure({
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("persistent-mode:user-send"),
+        messageId: MessageId.make("persistent-mode:user-message"),
         threadId,
-        enabled: true,
-        preset: "custom",
-        customDuration: { days: 0, hours: 0, minutes: 1 },
+        text: "Complete the fixture from the regular composer",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
       });
-      const started = yield* service.control({
-        threadId,
-        action: "start",
-        objective: "Complete the fixture",
-      });
-      assert.equal(started.status, "continuing");
-      const duplicate = yield* service.control({
-        threadId,
-        action: "start",
-        objective: "Duplicate",
-      });
-      assert.equal(duplicate.objective, started.objective);
+      yield* TestClock.adjust(0);
+      const started = yield* service.get(threadId);
+      assert.equal(started?.status, "running");
+      assert.equal(started?.objective, "Complete the fixture from the regular composer");
       assert.equal((yield* projection.getThreadRecords(threadId, ["runs"])).runs.length, 1);
       yield* TestClock.adjust("1 minute");
       const ended = yield* service.get(threadId);

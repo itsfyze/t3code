@@ -1,3 +1,4 @@
+import { PersistentModePill } from "./PersistentModePill";
 import type { ChatComposerProps } from "./ChatComposer";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -226,7 +227,19 @@ export function ComposerControlsBar(props: {
       triggerShortcuts={
         pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"
       }
-      effortColumn={<ComposerEffortColumn traits={traitsInput} />}
+      effortColumn={
+        <ComposerEffortColumn
+          traits={traitsInput}
+          persistentToggle={
+            <PersistentModePill
+              key={JSON.stringify([environmentId, routeThreadRef.threadId])}
+              environmentId={environmentId}
+              threadId={routeThreadRef.threadId}
+              placement="picker"
+            />
+          }
+        />
+      }
       footer={
         <ComposerPickerFooter
           traits={traitsInput}

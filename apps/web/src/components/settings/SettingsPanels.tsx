@@ -1,3 +1,4 @@
+import { PersistentModeDefaultsSettings } from "./PersistentModeDefaultsSettings";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -1438,6 +1439,10 @@ export function ChatSettingsPanel() {
             }
           />
         </AdvancedSettings>
+      </SettingsSection>
+
+      <SettingsSection id="persistent-mode" title={gt`Persistent mode`}>
+        <PersistentModeDefaultsSettings />
       </SettingsSection>
 
       <SettingsSection id="follow-ups" title={gt`Follow-ups`}>

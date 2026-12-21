@@ -545,7 +545,10 @@ function NoEffortRow() {
 }
 
 /** The model picker's effort column: the selected model's levels and its other options. */
-export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | null }) {
+export function ComposerEffortColumn(props: {
+  traits: TraitsSelectionInput | null;
+  persistentToggle?: React.ReactNode;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const picker = use(DockedPickerContext);
@@ -572,6 +575,7 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
               {picker.modelLabel}
             </span>
           )}
+          {props.persistentToggle}
         </div>
       </div>
       {/* pt-2.5 puts the first level on the same line as the first model. */}
