@@ -19,6 +19,12 @@ The [account branch](https://github.com/itsfyze/t3code/tree/custom/accounts) con
 2. Give the profile a recognizable name. Complete the provider’s sign-in or enter a Groq key in the masked field.
 3. Open the model picker in the composer, choose the account and select a model. Use a new thread when you want to keep work separate.
 
+## Screenshots
+
+| All time (tokens) | All time (cost) |
+| --- | --- |
+| ![Usage dashboard all time tokens](./docs/custom-screenshots/usage-all-time-tokens.png) | ![Usage dashboard all time cost](./docs/custom-screenshots/usage-all-time-cost.png) |
+
 ## Run from source
 
 Install [Vite+](https://viteplus.dev/guide/), then run these commands.
