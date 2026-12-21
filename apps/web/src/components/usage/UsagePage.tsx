@@ -24,8 +24,6 @@ import {
 import {
   isCompatibleUsageContractVersion,
   isModelCostUnknown,
-  type DailyTotals,
-  type HourlyTotals,
   type MergedUsage,
 } from "@t3tools/shared/usageMerge";
 
@@ -364,7 +362,6 @@ export function UsagePage() {
     });
   };
 
-
   const days = enumerateDays(shownWindowAllTime.sinceDay, shownWindowAllTime.untilDay);
   const hours =
     shownWindow.sinceTime === undefined || shownWindow.untilTime === undefined
@@ -378,12 +375,14 @@ export function UsagePage() {
         (presentation.serverConfig?.providers ?? []).some(usesChatGptSharing),
     );
 
+  const showYear =
+    shownWindowAllTime.sinceDay.slice(0, 4) !== shownWindowAllTime.untilDay.slice(0, 4);
   const windowLabel =
     shownWindowIsAllTime && earliestDataDay === null
       ? gt`All time`
       : shownHourly && shownWindow.sinceTime !== undefined && shownWindow.untilTime !== undefined
         ? gt`${{ start: formatDateTimeShort(shownWindow.sinceTime, shownWindow.timeZone, hour12, locale) }} to ${{ end: formatDateTimeShort(shownWindow.untilTime, shownWindow.timeZone, hour12, locale) }}`
-        : gt`${{ start: formatDayShort(shownWindowAllTime.sinceDay, locale) }} to ${{ end: formatDayShort(shownWindowAllTime.untilDay, locale) }}`;
+        : gt`${{ start: formatDayShort(shownWindowAllTime.sinceDay, locale, { includeYear: showYear }) }} to ${{ end: formatDayShort(shownWindowAllTime.untilDay, locale, { includeYear: showYear }) }}`;
   const windowOptionLabel = WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label;
   const metricOptionLabel = METRIC_OPTIONS.find((option) => option.value === metric)?.label;
   const topbarContent = (
@@ -675,7 +674,8 @@ function UsageOverview({
     ),
     m,
   );
-  const breakdownPeriods: readonly (DailyTotals | HourlyTotals)[] = (
+  const showYear = shownWindow.sinceDay.slice(0, 4) !== shownWindow.untilDay.slice(0, 4);
+  const breakdownPeriods = (
     shownHourly ? merged.hourly : downsampleDailyTotals(days, merged.daily, USAGE_MAX_CHART_PERIODS)
   ).toReversed();
   const breakdownModels =
@@ -1072,9 +1072,9 @@ function UsageOverview({
                               hour12,
                               locale,
                             )
-                          : (period as { endDay?: string }).endDay
-                            ? `${formatDayShort(period.day, locale)} – ${formatDayShort((period as { endDay?: string }).endDay as string, locale)}`
-                            : formatDayShort(period.day, locale)}
+                          : period.endDay
+                            ? `${formatDayShort(period.day, locale, { includeYear: showYear })} – ${formatDayShort(period.endDay, locale, { includeYear: showYear })}`
+                            : formatDayShort(period.day, locale, { includeYear: showYear })}
                       </td>
                       {activeProviders.map((provider) => (
                         <td
