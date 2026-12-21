@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.18
+
+- Merge the latest upstream provider runtime with the fork’s manual account picker and per-account usage indicators.
+- Preserve the selected account across provider refreshes and carry only delivered conversation history into Groq turns.
+- Keep All time available on desktop and mobile. Show years for ranges that cross a calendar year and keep the limits screen usable before usage data arrives.
+
 ## 0.1.17
 
 - Add isolated Codex and Claude Code sign-ins, independently validated Groq chat profiles, and account management in Providers.
