@@ -8458,7 +8458,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitud de cambios",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8467,7 +8471,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitudes de cambios", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9536,6 +9544,11 @@
   "27462e1470f4846e": "Preparando la entrada de voz",
   "3711f35d0ee40449": "Aún se está incorporando el contexto adjunto a este mensaje.",
   "1d6c2422201ab3f4": "Vuelve a enviar cuando se resuelva su chip.",
+  "51b7a4502718bb66": "Unlimited",
+  "c4955b010c0c6a0a": "Disconnected",
+  "9d743e29185a8e1e": "Persistent mode settings",
+  "2b5d19f7081336e1": "Persistent mode",
+  "b447d6cc43e835b5": "On",
   "62a79f2a27bb1017": ["Respondiendo a ", ["titles"]],
   "4735b9b3b4d00deb": "Respondiendo a",
   "10f20fe7ed18a8e2": "Cancelar respuesta",
@@ -11715,6 +11728,8 @@
   "23461ee9ffbb6b52": "No se pudo descartar la pregunta.",
   "d048d81935bf7670": "Se apartó el texto que escribiste",
   "ef734a83cd2b189e": "Volverá al cuadro de mensaje cuando se responda a la pregunta.",
+  "2d9df8bf284ba6bd": "Persistent mode request failed.",
+  "84e99722001f3bd7": "Failed to update runtime limit.",
   "8b16abf8ce40a955": "Clonando el repositorio",
   "12af31d8b5db6957": "Repositorio no clonado",
   "5beb2a689598f6b9": "Copiando archivos",
@@ -13687,7 +13702,17 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "2fa87a620c5db1e0": "Vincular pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quiere fusionar en ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere fusionar en ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "No se pudo guardar el acceso de los mantenedores",
   "0132728080519974": [
     "No se pudo copiar el enlace de la ",
@@ -15345,7 +15370,14 @@
   "90084d8fffa782d8": "Vinculada por ti",
   "d7ed527e069220cf": "Creada desde este hilo",
   "8f6d43742110dd63": "Vinculada por el agente",
-  "a3d03da7c8b9912e": ["vinculada", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculada",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Encontrada en la pila",
   "edd5611a96a67013": "Descartada",
   "3d6039f3e56f6448": "Esperando el estado del host",
@@ -15378,10 +15410,24 @@
   "5f029a6440de2840": "Elementos vinculados no disponibles",
   "f4c3f09d10b451b3": "El entorno del hilo no está disponible.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculada"], "other": [["count"], " vinculadas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculada"],
+        "other": [["count"], " vinculadas"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " abierta"], "other": [["count"], " abiertas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " abierta"],
+        "other": [["count"], " abiertas"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Siguiendo: el agente se activa cuando terminan las comprobaciones, alguien comenta o la rama tiene conflictos",
   "15a560968264b0ed": "Abrir",
@@ -16073,7 +16119,16 @@
   "e05df18a60c4310e": "Política compartida",
   "1a242d5421628927": "Controla si el trabajo en segundo plano puede ejecutarse cuando vence un intervalo suscrito.",
   "77fdf9a4e5c0285d": "Actualiza en segundo plano el estado de las ramas remotas.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de estado de los proveedores",
   "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
   "4105164e21ea3baf": "Monitor de energía del host",
@@ -17611,6 +17666,64 @@
   "d4345c90894a3220": "Abrir keybindings.json",
   "e56a8d51219efaa0": "Ningún atajo de teclado coincide con tu búsqueda.",
   "30744965b7824336": "Desactivado",
+  "24ee39ebbe0c731c": "Objective",
+  "0a119d7eb91558dd": "Enter an objective, or send a message to begin",
+  "201d23b39a70d0df": "Resume",
+  "b72e8f72cbb9e9b3": "Start",
+  "b37c4195f30322ca": "Add instruction for the next iteration",
+  "db56fdf2e9ffe724": [
+    "Persistent mode · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b60ab17e1490b98b": [
+    "Active: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Max: ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "c64987383c063624": [
+    "Remaining budget: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8671423b0f816bce": [
+    "Iteration ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4aa04a13bdb3e76b": "Click to adjust runtime limit or controls",
+  "c4c1d1d48efc2bd0": "Persistent Mode",
+  "cb59f235bc6124b6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Iteration ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " · Active",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "6848686ec40ee487": "Pause",
   "67b629d0f2dcabdb": "Cuando lo pida",
   "7649181bd2173f19": "Automático",
   "a0027242afc82925": "Los agentes no envían comentarios al equipo de T3.",
@@ -17905,6 +18018,9 @@
   "69ec1271f1d3fabd": "Reproducir grabación",
   "ff2669e4562b9ec4": "Posición de reproducción de la grabación",
   "0be6b2546df12f66": "Detener",
+  "41546fe47ebac2f7": "Max active runtime",
+  "6a5de85bac86364f": "Execution stops when the objective is complete or the runtime limit is reached.",
+  "b510922cc4275db5": "Apply custom limit",
   "7dbd7e8943e8931f": "Abriendo micrófono…",
   "efa31f38b611e912": "No se pudo reproducir esta grabación. Vuelve a grabar.",
   "5e863511e8af63b1": "iPhone y iPad",
@@ -18070,6 +18186,28 @@
   "111a44209dc6e701": "Quitar",
   "daafb41c2b3c066f": "En el archivo del espacio de trabajo",
   "2c5c798252f91fdc": "Añadir",
+  "cc8ae3ad66a846c1": [
+    "Plan: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " completed · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    "remaining"
+  ],
+  "047634421c6cef8e": [
+    "Provider (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "):"
+  ],
   "7e4d1ce9725c2327": "Sigue un repositorio o una carpeta en cualquier lugar del equipo de este proyecto.",
   "477d4252dc7c3df4": "Ruta de la carpeta",
   "d00aa47a947923ee": "Cargando carpetas…",
@@ -23788,8 +23926,21 @@
   "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
   "6bfbb7478e35f0f6": "diccionario",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" a través de ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "c626556267b04869": "No se envió el dictado. Guarda de forma segura o elimina las claves del borrador original y vuelve a enviarlo.",
@@ -23813,11 +23964,21 @@
     " en la configuración de Control de versiones."
   ],
   "a21254b9f28477f8": ["Cuenta de ", ["label"], " para ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Predeterminada (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Predeterminada (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Predeterminada",
   "9074ac3bf0bf490a": [
     "Este inicio de sesión ya no está activo, así que ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " usa la cuenta predeterminada."
   ],
   "4e1b110c75783939": "Quitar anulación",

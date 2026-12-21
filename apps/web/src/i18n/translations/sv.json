@@ -8396,7 +8396,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8405,7 +8409,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9492,6 +9500,11 @@
   "27462e1470f4846e": "Förbereder röstinmatning",
   "3711f35d0ee40449": "Hämtar fortfarande bifogad kontext till det här meddelandet.",
   "1d6c2422201ab3f4": "Skicka igen när dess etikett har lästs in.",
+  "51b7a4502718bb66": "Unlimited",
+  "c4955b010c0c6a0a": "Disconnected",
+  "9d743e29185a8e1e": "Persistent mode settings",
+  "2b5d19f7081336e1": "Persistent mode",
+  "b447d6cc43e835b5": "On",
   "62a79f2a27bb1017": ["Svarar på ", ["titles"]],
   "4735b9b3b4d00deb": "Svarar på",
   "10f20fe7ed18a8e2": "Avbryt svar",
@@ -11679,6 +11692,8 @@
   "23461ee9ffbb6b52": "Det gick inte att stänga frågan.",
   "d048d81935bf7670": "Din inskrivna text lades åt sidan",
   "ef734a83cd2b189e": "Den kommer tillbaka i inmatningsfältet när frågan har besvarats.",
+  "2d9df8bf284ba6bd": "Persistent mode request failed.",
+  "84e99722001f3bd7": "Failed to update runtime limit.",
   "8b16abf8ce40a955": "Klonar repo",
   "12af31d8b5db6957": "Repot klonades inte",
   "5beb2a689598f6b9": "Kopierar filer",
@@ -13623,7 +13638,17 @@
   "ec4bf0bce12d6b9c": "Länkar...",
   "3e42814d5a07cf27": "Länka",
   "2fa87a620c5db1e0": "Länka pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "0132728080519974": [
     "Kunde inte kopiera länken till ",
@@ -15282,7 +15307,14 @@
   "90084d8fffa782d8": "Länkad av dig",
   "d7ed527e069220cf": "Skapad från den här tråden",
   "8f6d43742110dd63": "Länkad av agenten",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
@@ -15314,10 +15346,24 @@
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
@@ -15998,7 +16044,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -17523,6 +17578,64 @@
   "d4345c90894a3220": "Öppna keybindings.json",
   "e56a8d51219efaa0": "Inga kortkommandon matchar sökningen.",
   "30744965b7824336": "Av",
+  "24ee39ebbe0c731c": "Objective",
+  "0a119d7eb91558dd": "Enter an objective, or send a message to begin",
+  "201d23b39a70d0df": "Resume",
+  "b72e8f72cbb9e9b3": "Start",
+  "b37c4195f30322ca": "Add instruction for the next iteration",
+  "db56fdf2e9ffe724": [
+    "Persistent mode · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b60ab17e1490b98b": [
+    "Active: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Max: ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "c64987383c063624": [
+    "Remaining budget: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8671423b0f816bce": [
+    "Iteration ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4aa04a13bdb3e76b": "Click to adjust runtime limit or controls",
+  "c4c1d1d48efc2bd0": "Persistent Mode",
+  "cb59f235bc6124b6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Iteration ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " · Active",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "6848686ec40ee487": "Pause",
   "67b629d0f2dcabdb": "När jag ber om det",
   "7649181bd2173f19": "Automatisk",
   "a0027242afc82925": "Agenter skickar ingen återkoppling till T3-teamet.",
@@ -17805,6 +17918,9 @@
   "69ec1271f1d3fabd": "Spela upp inspelningen",
   "ff2669e4562b9ec4": "Uppspelningsposition för inspelningen",
   "0be6b2546df12f66": "Stoppa",
+  "41546fe47ebac2f7": "Max active runtime",
+  "6a5de85bac86364f": "Execution stops when the objective is complete or the runtime limit is reached.",
+  "b510922cc4275db5": "Apply custom limit",
   "7dbd7e8943e8931f": "Öppnar mikrofonen…",
   "efa31f38b611e912": "Kunde inte spela upp inspelningen. Försök spela in igen.",
   "5e863511e8af63b1": "iPhone och iPad",
@@ -17966,6 +18082,28 @@
   "111a44209dc6e701": "Ta bort",
   "daafb41c2b3c066f": "I arbetsytefilen",
   "2c5c798252f91fdc": "Lägg till",
+  "cc8ae3ad66a846c1": [
+    "Plan: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " completed · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    "remaining"
+  ],
+  "047634421c6cef8e": [
+    "Provider (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "):"
+  ],
   "7e4d1ce9725c2327": "Spåra ett repo eller en mapp var som helst på projektets dator.",
   "477d4252dc7c3df4": "Mappsökväg",
   "d00aa47a947923ee": "Läser in mappar…",
@@ -23621,8 +23759,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
@@ -23646,11 +23797,21 @@
     " i inställningarna för versionshantering."
   ],
   "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Den här inloggningen är inte längre inloggad, så ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " använder standardkontot."
   ],
   "4e1b110c75783939": "Ta bort åsidosättning",

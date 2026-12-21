@@ -8505,7 +8505,11 @@
           [
             "term",
             "select",
-            { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "demande de modification",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8514,7 +8518,11 @@
           [
             "term",
             "select",
-            { "cr": "demandes de modification", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "demandes de modification",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9598,6 +9606,11 @@
   "27462e1470f4846e": "Préparation de la saisie vocale",
   "3711f35d0ee40449": "Ajout du contexte joint à ce message en cours.",
   "1d6c2422201ab3f4": "Renvoyez quand sa puce est résolue.",
+  "51b7a4502718bb66": "Unlimited",
+  "c4955b010c0c6a0a": "Disconnected",
+  "9d743e29185a8e1e": "Persistent mode settings",
+  "2b5d19f7081336e1": "Persistent mode",
+  "b447d6cc43e835b5": "On",
   "62a79f2a27bb1017": ["Réponse à ", ["titles"]],
   "4735b9b3b4d00deb": "En réponse à",
   "10f20fe7ed18a8e2": "Annuler la réponse",
@@ -11795,6 +11808,8 @@
   "23461ee9ffbb6b52": "Échec de l’abandon de la question.",
   "d048d81935bf7670": "Votre texte saisi a été mis de côté",
   "ef734a83cd2b189e": "Il reviendra dans la zone de saisie une fois la question répondue.",
+  "2d9df8bf284ba6bd": "Persistent mode request failed.",
+  "84e99722001f3bd7": "Failed to update runtime limit.",
   "8b16abf8ce40a955": "Clonage du dépôt",
   "12af31d8b5db6957": "Dépôt non cloné",
   "5beb2a689598f6b9": "Copie des fichiers",
@@ -13763,7 +13778,17 @@
   "ec4bf0bce12d6b9c": "Association...",
   "3e42814d5a07cf27": "Associer",
   "2fa87a620c5db1e0": "Associer une pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " veut fusionner dans ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " veut fusionner dans ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Impossible d’enregistrer l’accès des mainteneurs",
   "0132728080519974": [
     "Impossible de copier le lien de la ",
@@ -15423,7 +15448,14 @@
   "90084d8fffa782d8": "Associée par vous",
   "d7ed527e069220cf": "Créée depuis ce fil",
   "8f6d43742110dd63": "Associée par l’agent",
-  "a3d03da7c8b9912e": ["associée", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "associée",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Trouvée dans la pile",
   "edd5611a96a67013": "Écartée",
   "3d6039f3e56f6448": "En attente de l’état de l’hôte",
@@ -15456,10 +15488,24 @@
   "5f029a6440de2840": "Éléments associés indisponibles",
   "f4c3f09d10b451b3": "L’environnement du fil n’est pas disponible.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " associée"], "other": [["count"], " associées"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " associée"],
+        "other": [["count"], " associées"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " ouverte"], "other": [["count"], " ouvertes"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ouverte"],
+        "other": [["count"], " ouvertes"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Surveillance : l’agent se réveille quand les checks se terminent, que quelqu’un commente ou que la branche entre en conflit",
   "15a560968264b0ed": "Ouvrir",
@@ -16154,7 +16200,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -17704,6 +17759,64 @@
   "d4345c90894a3220": "Ouvrir keybindings.json",
   "e56a8d51219efaa0": "Aucun raccourci clavier ne correspond à votre recherche.",
   "30744965b7824336": "Désactivé",
+  "24ee39ebbe0c731c": "Objective",
+  "0a119d7eb91558dd": "Enter an objective, or send a message to begin",
+  "201d23b39a70d0df": "Resume",
+  "b72e8f72cbb9e9b3": "Start",
+  "b37c4195f30322ca": "Add instruction for the next iteration",
+  "db56fdf2e9ffe724": [
+    "Persistent mode · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b60ab17e1490b98b": [
+    "Active: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Max: ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "c64987383c063624": [
+    "Remaining budget: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8671423b0f816bce": [
+    "Iteration ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4aa04a13bdb3e76b": "Click to adjust runtime limit or controls",
+  "c4c1d1d48efc2bd0": "Persistent Mode",
+  "cb59f235bc6124b6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Iteration ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " · Active",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "6848686ec40ee487": "Pause",
   "67b629d0f2dcabdb": "À ma demande",
   "7649181bd2173f19": "Automatique",
   "a0027242afc82925": "Les agents n'envoient aucun retour à l'équipe T3.",
@@ -17996,6 +18109,9 @@
   "69ec1271f1d3fabd": "Lire l’enregistrement",
   "ff2669e4562b9ec4": "Position de lecture de l’enregistrement",
   "0be6b2546df12f66": "Arrêter",
+  "41546fe47ebac2f7": "Max active runtime",
+  "6a5de85bac86364f": "Execution stops when the objective is complete or the runtime limit is reached.",
+  "b510922cc4275db5": "Apply custom limit",
   "7dbd7e8943e8931f": "Ouverture du microphone…",
   "efa31f38b611e912": "Impossible de lire cet enregistrement. Essayez de réenregistrer.",
   "5e863511e8af63b1": "iPhone et iPad",
@@ -18161,6 +18277,28 @@
   "111a44209dc6e701": "Supprimer",
   "daafb41c2b3c066f": "Dans le fichier d’espace de travail",
   "2c5c798252f91fdc": "Ajouter",
+  "cc8ae3ad66a846c1": [
+    "Plan: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " completed · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    "remaining"
+  ],
+  "047634421c6cef8e": [
+    "Provider (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "):"
+  ],
   "7e4d1ce9725c2327": "Suivez un dépôt ou un dossier situé n’importe où sur la machine de ce projet.",
   "477d4252dc7c3df4": "Chemin du dossier",
   "d00aa47a947923ee": "Chargement des dossiers…",
@@ -23896,8 +24034,21 @@
   "a0a40e4f3b7652dd": ["Entrées du ", ["label"]],
   "6bfbb7478e35f0f6": "dictionnaire",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "c626556267b04869": "La dictée n’a pas été envoyée. Sécurisez ou retirez les clés du brouillon d’origine, puis renvoyez-le.",
@@ -23921,11 +24072,21 @@
     " dans les réglages de Gestion de versions."
   ],
   "a21254b9f28477f8": ["Compte ", ["label"], " pour ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Par défaut (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Par défaut (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Par défaut",
   "9074ac3bf0bf490a": [
     "Cet identifiant n’est plus connecté, ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " utilise donc le compte par défaut."
   ],
   "4e1b110c75783939": "Supprimer le remplacement",

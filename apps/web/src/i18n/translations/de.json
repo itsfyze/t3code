@@ -9630,6 +9630,11 @@
   "27462e1470f4846e": "Spracheingabe wird vorbereitet",
   "3711f35d0ee40449": "Angehängter Kontext wird noch in diese Nachricht übernommen.",
   "1d6c2422201ab3f4": "Sende erneut, sobald der Chip aufgelöst ist.",
+  "51b7a4502718bb66": "Unlimited",
+  "c4955b010c0c6a0a": "Disconnected",
+  "9d743e29185a8e1e": "Persistent mode settings",
+  "2b5d19f7081336e1": "Persistent mode",
+  "b447d6cc43e835b5": "On",
   "62a79f2a27bb1017": ["Antwort auf ", ["titles"]],
   "4735b9b3b4d00deb": "Antwort auf",
   "10f20fe7ed18a8e2": "Antwort abbrechen",
@@ -11856,6 +11861,8 @@
   "23461ee9ffbb6b52": "Die Frage konnte nicht geschlossen werden.",
   "d048d81935bf7670": "Dein eingegebener Text wurde zur Seite gelegt",
   "ef734a83cd2b189e": "Er kehrt ins Eingabefeld zurück, sobald die Frage beantwortet ist.",
+  "2d9df8bf284ba6bd": "Persistent mode request failed.",
+  "84e99722001f3bd7": "Failed to update runtime limit.",
   "8b16abf8ce40a955": "Repository wird geklont",
   "12af31d8b5db6957": "Repository nicht geklont",
   "5beb2a689598f6b9": "Dateien werden kopiert",
@@ -13836,7 +13843,17 @@
   "ec4bf0bce12d6b9c": "Wird verknüpft...",
   "3e42814d5a07cf27": "Verknüpfen",
   "2fa87a620c5db1e0": "Pull Request verknüpfen",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " möchte mergen in ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " möchte mergen in ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Maintainer-Zugriff konnte nicht gespeichert werden",
   "0132728080519974": [
     [
@@ -15416,7 +15433,14 @@
   "90084d8fffa782d8": "Von dir verknüpft",
   "d7ed527e069220cf": "Aus diesem Thread erstellt",
   "8f6d43742110dd63": "Vom Agenten verknüpft",
-  "a3d03da7c8b9912e": ["verknüpft", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "verknüpft",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
@@ -15445,10 +15469,24 @@
   "5f029a6440de2840": "Verknüpfte Elemente nicht verfügbar",
   "f4c3f09d10b451b3": "Die Umgebung des Threads ist nicht verfügbar.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " verknüpft"], "other": [["count"], " verknüpft"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " verknüpft"],
+        "other": [["count"], " verknüpft"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " offen"], "other": [["count"], " offen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offen"],
+        "other": [["count"], " offen"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat",
   "15a560968264b0ed": "Öffnen",
@@ -16147,7 +16185,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -17707,6 +17754,64 @@
   "d4345c90894a3220": "keybindings.json öffnen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
   "30744965b7824336": "Aus",
+  "24ee39ebbe0c731c": "Objective",
+  "0a119d7eb91558dd": "Enter an objective, or send a message to begin",
+  "201d23b39a70d0df": "Resume",
+  "b72e8f72cbb9e9b3": "Start",
+  "b37c4195f30322ca": "Add instruction for the next iteration",
+  "db56fdf2e9ffe724": [
+    "Persistent mode · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b60ab17e1490b98b": [
+    "Active: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Max: ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "c64987383c063624": [
+    "Remaining budget: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8671423b0f816bce": [
+    "Iteration ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4aa04a13bdb3e76b": "Click to adjust runtime limit or controls",
+  "c4c1d1d48efc2bd0": "Persistent Mode",
+  "cb59f235bc6124b6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Iteration ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " · Active",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "6848686ec40ee487": "Pause",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "7649181bd2173f19": "Automatisch",
   "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
@@ -17993,6 +18098,9 @@
   "69ec1271f1d3fabd": "Aufnahme abspielen",
   "ff2669e4562b9ec4": "Wiedergabeposition der Aufnahme",
   "0be6b2546df12f66": "Stoppen",
+  "41546fe47ebac2f7": "Max active runtime",
+  "6a5de85bac86364f": "Execution stops when the objective is complete or the runtime limit is reached.",
+  "b510922cc4275db5": "Apply custom limit",
   "7dbd7e8943e8931f": "Mikrofon wird geöffnet…",
   "efa31f38b611e912": "Diese Aufnahme konnte nicht abgespielt werden. Versuch erneut aufzunehmen.",
   "5e863511e8af63b1": "iPhone und iPad",
@@ -18158,6 +18266,28 @@
   "111a44209dc6e701": "Entfernen",
   "daafb41c2b3c066f": "In Arbeitsbereichsdatei",
   "2c5c798252f91fdc": "Hinzufügen",
+  "cc8ae3ad66a846c1": [
+    "Plan: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " completed · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    "remaining"
+  ],
+  "047634421c6cef8e": [
+    "Provider (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "):"
+  ],
   "7e4d1ce9725c2327": "Verfolge ein Repository oder einen Ordner an beliebiger Stelle auf dem Rechner dieses Projekts.",
   "477d4252dc7c3df4": "Ordnerpfad",
   "d00aa47a947923ee": "Ordner werden geladen…",
@@ -23859,8 +23989,21 @@
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "c626556267b04869": "Das Diktat wurde nicht gesendet. Sichere oder entferne die Schlüssel im ursprünglichen Entwurf und sende ihn erneut.",
@@ -23884,11 +24027,21 @@
     " in den Versionskontrolle-Einstellungen."
   ],
   "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Diese Anmeldung ist nicht mehr angemeldet, daher verwendet ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " das Standardkonto."
   ],
   "4e1b110c75783939": "Überschreibung entfernen",

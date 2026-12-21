@@ -1,4 +1,14 @@
 import {
+  PersistentModeConfigureInput,
+  PersistentModeControlInput,
+  PersistentModeError,
+  PersistentModeGetInput,
+  PersistentModeListActiveResult,
+  PersistentModeSession,
+  PersistentModeSubscribeInput,
+  PersistentModeUpdateLimitInput,
+} from "./persistentMode.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -718,6 +728,12 @@ export const WS_METHODS = {
   homeWidgetsSubscribe: "homeWidgets.subscribe",
   homeWidgetsDelete: "homeWidgets.delete",
   homeWidgetsApplyEdits: "homeWidgets.applyEdits",
+  persistentModeGet: "persistentMode.get",
+  persistentModeListActive: "persistentMode.listActive",
+  persistentModeConfigure: "persistentMode.configure",
+  persistentModeUpdateLimit: "persistentMode.updateLimit",
+  persistentModeControl: "persistentMode.control",
+  persistentModeSubscribe: "persistentMode.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2717,6 +2733,42 @@ const WsHomeWidgetsApplyEditsRpc = Rpc.make(WS_METHODS.homeWidgetsApplyEdits, {
   error: Schema.Union([HomeWidgetError, EnvironmentAuthorizationError]),
 });
 
+const WsPersistentModeGetRpc = Rpc.make(WS_METHODS.persistentModeGet, {
+  payload: PersistentModeGetInput,
+  success: Schema.NullOr(PersistentModeSession),
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeListActiveRpc = Rpc.make(WS_METHODS.persistentModeListActive, {
+  success: PersistentModeListActiveResult,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeConfigureRpc = Rpc.make(WS_METHODS.persistentModeConfigure, {
+  payload: PersistentModeConfigureInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeUpdateLimitRpc = Rpc.make(WS_METHODS.persistentModeUpdateLimit, {
+  payload: PersistentModeUpdateLimitInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeControlRpc = Rpc.make(WS_METHODS.persistentModeControl, {
+  payload: PersistentModeControlInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeSubscribeRpc = Rpc.make(WS_METHODS.persistentModeSubscribe, {
+  payload: PersistentModeSubscribeInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
 const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
@@ -2878,6 +2930,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsDeleteDefinitionRpc,
   WsScheduledTasksSubscribeRpc,
   WsHomeWidgetsSubscribeRpc,
+  WsPersistentModeGetRpc,
+  WsPersistentModeListActiveRpc,
+  WsPersistentModeConfigureRpc,
+  WsPersistentModeUpdateLimitRpc,
+  WsPersistentModeControlRpc,
+  WsPersistentModeSubscribeRpc,
   WsHomeWidgetsDeleteRpc,
   WsHomeWidgetsApplyEditsRpc,
   WsScheduledTasksUpsertRpc,

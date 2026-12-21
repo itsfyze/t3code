@@ -1,0 +1,477 @@
+import {
+  PERSISTENT_MODE_PRESETS,
+  PERSISTENT_MODE_PRESET_LABELS,
+  computePersistentActiveElapsedMs,
+  formatPersistentElapsed,
+  formatPersistentRuntimeLimit,
+  isPersistentActiveClockStatus,
+  DEFAULT_PERSISTENT_MODE_CONFIG,
+  isPersistentTerminalStatus,
+  persistentStatusLabel,
+  type EnvironmentId,
+  type PersistentModeCustomDuration,
+  type PersistentModePreset,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { T, useGT, Var } from "gt-react";
+import { PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
+import { memo, useState } from "react";
+
+import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
+import { usePersistentMode } from "./usePersistentMode";
+
+const SHORT_PRESET_LABELS: Record<PersistentModePreset, string> = {
+  "15m": "15m",
+  "30m": "30m",
+  "1h": "1h",
+  "2h": "2h",
+  "4h": "4h",
+  "8h": "8h",
+  "12h": "12h",
+  "24h": "24h",
+  "48h": "48h",
+  "72h": "72h",
+  custom: "Custom",
+  unlimited: "Unlimited",
+};
+
+/** Subtle purple infinity icon inspired by the attached Codex pill reference. */
+function InfinityGlyph({ active }: { readonly active: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 14"
+      fill="none"
+      className={cn(
+        "persistent-mode-infinity shrink-0",
+        active && "persistent-mode-infinity--active",
+      )}
+    >
+      <path
+        d="M6.2 11.5C3.6 11.5 1.8 9.6 1.8 7C1.8 4.4 3.6 2.5 6.2 2.5C9.2 2.5 10.9 5.5 12 7C13.1 8.5 14.8 11.5 17.8 11.5C20.4 11.5 22.2 9.6 22.2 7C22.2 4.4 20.4 2.5 17.8 2.5C14.8 2.5 13.1 5.5 12 7C10.9 8.5 9.2 11.5 6.2 11.5Z"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Compact, horizontally centered floating working timer pill rendered directly
+ * above the existing T3 Code composer. Keeps the composer itself untouched.
+ */
+export const PersistentModePill = memo(function PersistentModePill({
+  environmentId,
+  threadId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId | null;
+}) {
+  const gt = useGT();
+  const {
+    session: remoteSession,
+    connected,
+    nowMs,
+    pending,
+    error,
+    defaults,
+    configure,
+    updateLimit,
+    control,
+  } = usePersistentMode({ environmentId, threadId });
+
+  const [open, setOpen] = useState(false);
+  const [draftCustom, setDraftCustom] = useState<PersistentModeCustomDuration | null>(null);
+  const [instruction, setInstruction] = useState("");
+  const [editingCustom, setEditingCustom] = useState(false);
+  const [objective, setObjective] = useState("");
+  const session = remoteSession ?? {
+    config: { ...DEFAULT_PERSISTENT_MODE_CONFIG, ...defaults },
+    status: "idle" as const,
+    plan: [],
+    iteration: 0,
+    activeElapsedMs: 0,
+    activeStartedAt: null,
+    providerCompatibility: null,
+    lastError: null,
+    endReason: null,
+  };
+
+  if (!threadId) return null;
+
+  const effectiveCustom: PersistentModeCustomDuration = draftCustom ??
+    session.config.customDuration ??
+    defaults.customDuration ?? { days: 0, hours: 1, minutes: 0 };
+
+  const status = session.status;
+  const active =
+    connected && session.activeStartedAt !== null && isPersistentActiveClockStatus(status);
+  const showTimer = session.config.enabled && status !== "idle";
+  const terminal = isPersistentTerminalStatus(status);
+  const elapsedMs = computePersistentActiveElapsedMs(session, nowMs);
+  const elapsedLabel = formatPersistentElapsed(elapsedMs);
+  const maxRuntimeLabel =
+    session.config.maxRuntimeMs === null
+      ? gt`Unlimited`
+      : formatPersistentRuntimeLimit(session.config.maxRuntimeMs);
+  const remainingMs =
+    session.config.maxRuntimeMs !== null
+      ? Math.max(0, session.config.maxRuntimeMs - elapsedMs)
+      : null;
+  const statusText = !connected && remoteSession ? gt`Disconnected` : persistentStatusLabel(status);
+  const completedCount = session.plan.filter((item) => item.status === "completed").length;
+  const remainingCount = session.plan.length - completedCount;
+
+  const applyCustomDuration = () => {
+    const custom: PersistentModeCustomDuration = {
+      days: Math.max(0, Math.min(365, Math.floor(Number(effectiveCustom.days) || 0))),
+      hours: Math.max(0, Math.min(23, Math.floor(Number(effectiveCustom.hours) || 0))),
+      minutes: Math.max(0, Math.min(59, Math.floor(Number(effectiveCustom.minutes) || 0))),
+    };
+    setDraftCustom(custom);
+    void updateLimit("custom", custom);
+  };
+
+  const handleSelectPreset = (preset: PersistentModePreset) => {
+    if (preset === "custom") {
+      setEditingCustom(true);
+      return;
+    }
+    setEditingCustom(false);
+    setDraftCustom(null);
+    void updateLimit(preset, null);
+  };
+
+  const handleSendInstruction = () => {
+    const trimmed = instruction.trim();
+    if (!trimmed) return;
+    setInstruction("");
+    void control("add_instruction", trimmed);
+  };
+
+  const pillButton = (
+    <button
+      type="button"
+      data-slot="persistent-mode-pill"
+      data-status={status}
+      aria-label={gt`Persistent mode settings`}
+      className={cn(
+        "persistent-mode-pill group inline-flex h-8 items-center gap-2 rounded-full px-3.5 leading-none font-medium select-none",
+        "transition-[transform,opacity,background-color,border-color] duration-200 ease-out",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+      )}
+    >
+      <InfinityGlyph active={active} />
+      {showTimer ? (
+        <>
+          <span className="text-foreground">{statusText}</span>
+          <span className="persistent-mode-pill-elapsed tabular-nums">{elapsedLabel}</span>
+        </>
+      ) : (
+        <span>{gt`Persistent mode`}</span>
+      )}
+    </button>
+  );
+
+  return (
+    <div
+      data-slot="persistent-mode-pill-host"
+      className="pointer-events-none mb-2 flex w-full justify-center"
+    >
+      <div className="pointer-events-auto">
+        <Popover open={open} onOpenChange={setOpen}>
+          <Tooltip>
+            <TooltipTrigger render={<PopoverTrigger render={pillButton} />} />
+            <TooltipPopup side="top">
+              <div className="flex flex-col gap-0.5">
+                <div className="font-medium text-foreground">
+                  <T>
+                    Persistent mode · <Var>{statusText}</Var>
+                  </T>
+                </div>
+                <div className="text-muted-foreground tabular-nums">
+                  <T>
+                    Active: <Var>{elapsedLabel}</Var> · Max: <Var>{maxRuntimeLabel}</Var>
+                  </T>
+                </div>
+                {remainingMs !== null && !terminal ? (
+                  <div className="text-muted-foreground tabular-nums">
+                    <T>
+                      Remaining budget: <Var>{formatPersistentElapsed(remainingMs)}</Var>
+                    </T>
+                  </div>
+                ) : null}
+                <div className="text-muted-foreground">
+                  <T>
+                    Iteration <Var>{session.iteration}</Var>
+                  </T>
+                </div>
+                <div className="mt-0.5 text-xs text-muted-foreground/80">
+                  <T>Click to adjust runtime limit or controls</T>
+                </div>
+              </div>
+            </TooltipPopup>
+          </Tooltip>
+
+          <PopoverPopup side="top" align="center" sideOffset={8} width="md" padding="compact">
+            <div className="flex flex-col gap-3 px-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <InfinityGlyph active={active} />
+                  <div className="flex flex-col">
+                    <span className="text-sm font-medium text-foreground">
+                      <T>Persistent Mode</T>
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      <T>
+                        <Var>{statusText}</Var> · Iteration <Var>{session.iteration}</Var> · Active{" "}
+                        <Var>{elapsedLabel}</Var>
+                      </T>
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    void configure({
+                      enabled: !session.config.enabled,
+                      preset: session.config.preset,
+                      customDuration: session.config.customDuration,
+                    });
+                  }}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                    session.config.enabled
+                      ? "border-primary/50 bg-primary/15 text-foreground"
+                      : "border-border bg-muted/50 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {session.config.enabled ? gt`On` : gt`Off`}
+                </button>
+              </div>
+
+              {session.config.enabled && (terminal || status === "idle") ? (
+                <input
+                  className="h-7 rounded border border-border bg-background px-2"
+                  aria-label={gt`Objective`}
+                  placeholder={gt`Enter an objective, or send a message to begin`}
+                  value={objective}
+                  onChange={(event) => setObjective(event.target.value)}
+                />
+              ) : null}
+              <div className="flex items-center gap-1.5">
+                {session.config.enabled &&
+                (active || status === "rate_limited" || status === "waiting_for_approval") ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => void control("pause")}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-muted"
+                  >
+                    <PauseIcon className="size-3.5" />
+                    <T>Pause</T>
+                  </button>
+                ) : session.config.enabled &&
+                  (status === "paused" || status === "idle" || terminal) ? (
+                  <button
+                    type="button"
+                    disabled={pending || (status !== "paused" && !objective.trim())}
+                    onClick={() =>
+                      void control(status === "paused" ? "resume" : "start", undefined, objective)
+                    }
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-primary/40 bg-primary/15 px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-primary/25"
+                  >
+                    <PlayIcon className="size-3.5" />
+                    {status === "paused" ? gt`Resume` : gt`Start`}
+                  </button>
+                ) : null}
+                {session.config.enabled && !terminal && status !== "idle" ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => void control("cancel")}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <SquareIcon className="size-3" />
+                    <T>Stop</T>
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    <T>Max active runtime</T>
+                  </span>
+                  <span className="font-medium text-foreground tabular-nums">
+                    {maxRuntimeLabel}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {PERSISTENT_MODE_PRESETS.map((preset) => {
+                    const selected = session.config.preset === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={pending}
+                        aria-label={PERSISTENT_MODE_PRESET_LABELS[preset]}
+                        onClick={() => handleSelectPreset(preset)}
+                        className={cn(
+                          "rounded-md border px-1.5 py-1 text-xs font-medium transition-colors",
+                          selected
+                            ? "border-primary/60 bg-primary/20 text-foreground"
+                            : "border-border/70 bg-muted/30 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                        )}
+                      >
+                        {SHORT_PRESET_LABELS[preset]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs leading-snug text-muted-foreground/80">
+                  <T>
+                    Execution stops when the objective is complete or the runtime limit is reached.
+                  </T>
+                </p>
+              </div>
+
+              {editingCustom || session.config.preset === "custom" ? (
+                <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/20 p-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted-foreground">
+                        <T>Days</T>
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={365}
+                        value={effectiveCustom.days}
+                        onChange={(e) =>
+                          setDraftCustom({
+                            ...effectiveCustom,
+                            days: Math.max(0, Math.min(365, Number(e.target.value) || 0)),
+                          })
+                        }
+                        className="h-7 rounded border border-border bg-background px-2 text-xs tabular-nums text-foreground focus:border-primary focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted-foreground">
+                        <T>Hours</T>
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={23}
+                        value={effectiveCustom.hours}
+                        onChange={(e) =>
+                          setDraftCustom({
+                            ...effectiveCustom,
+                            hours: Math.max(0, Math.min(23, Number(e.target.value) || 0)),
+                          })
+                        }
+                        className="h-7 rounded border border-border bg-background px-2 text-xs tabular-nums text-foreground focus:border-primary focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted-foreground">
+                        <T>Minutes</T>
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={59}
+                        value={effectiveCustom.minutes}
+                        onChange={(e) =>
+                          setDraftCustom({
+                            ...effectiveCustom,
+                            minutes: Math.max(0, Math.min(59, Number(e.target.value) || 0)),
+                          })
+                        }
+                        className="h-7 rounded border border-border bg-background px-2 text-xs tabular-nums text-foreground focus:border-primary focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={
+                      pending ||
+                      effectiveCustom.days + effectiveCustom.hours + effectiveCustom.minutes === 0
+                    }
+                    onClick={applyCustomDuration}
+                    className="h-7 rounded-md border border-primary/40 bg-primary/15 text-xs font-medium text-foreground transition-colors hover:bg-primary/25"
+                  >
+                    <T>Apply custom limit</T>
+                  </button>
+                </div>
+              ) : null}
+
+              {session.config.enabled && !terminal && status !== "idle" ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={instruction}
+                    placeholder={gt`Add instruction for the next iteration`}
+                    onChange={(e) => setInstruction(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSendInstruction();
+                      }
+                    }}
+                    className="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={pending || !instruction.trim()}
+                    onClick={handleSendInstruction}
+                    className="h-7 rounded-md border border-border bg-muted/50 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                  >
+                    <T>Add</T>
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="flex flex-col gap-1 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                {session.plan.length > 0 ? (
+                  <div className="tabular-nums">
+                    <T>
+                      Plan: <Var>{completedCount}</Var> completed · <Var>{remainingCount}</Var>{" "}
+                      remaining
+                    </T>
+                  </div>
+                ) : null}
+                {session.providerCompatibility ? (
+                  <div className="leading-snug">
+                    <T>
+                      Provider (<Var>{session.providerCompatibility.driver}</Var>):
+                    </T>{" "}
+                    <span className="text-foreground/90">
+                      {session.providerCompatibility.level}
+                    </span>
+                    {" · "}
+                    {session.providerCompatibility.notes}
+                  </div>
+                ) : null}
+                {session.endReason ? (
+                  <div className="leading-snug text-foreground/85">{session.endReason}</div>
+                ) : null}
+                {session.lastError ? (
+                  <div className="leading-snug text-warning">{session.lastError}</div>
+                ) : null}
+                {error ? <div className="leading-snug text-destructive">{error}</div> : null}
+              </div>
+            </div>
+          </PopoverPopup>
+        </Popover>
+      </div>
+    </div>
+  );
+});

@@ -1,0 +1,96 @@
+import {
+  CommandId,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
+import { assert, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
+import * as Sqlite from "../../persistence/Sqlite.ts";
+import { CodexProviderCapabilities } from "../Adapters/CodexAdapterSupport.ts";
+import * as Orchestrator from "../Orchestrator.ts";
+import * as ProjectionStore from "../ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
+import * as PersistentModeService from "./PersistentModeService.ts";
+import * as PersistentModeStore from "./PersistentModeStore.ts";
+
+const instanceId = ProviderInstanceId.make("codex");
+const adapter = {
+  instanceId,
+  driver: ProviderDriverKind.make("codex"),
+  openSession: () => Effect.die("This test uses the run queue without opening a provider"),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
+} as ProviderAdapter.ProviderAdapter["Service"];
+const registry = ProviderAdapterRegistry.layerFromAdapters([adapter]);
+const database = Sqlite.layerMemory;
+const runtime = ProviderReplayHarness.layerWithRegistry({ name: "persistent-mode" }, registry, {
+  databaseLayer: database,
+  runEffectWorker: false,
+});
+const projections = ProjectionStore.layer.pipe(
+  Layer.provide(NodeCrypto.layerDigest),
+  Layer.provide(database),
+);
+const store = PersistentModeStore.layer.pipe(Layer.provide(database));
+const testLayer = PersistentModeService.layer.pipe(
+  Layer.provideMerge(Layer.mergeAll(runtime, projections, store, registry)),
+);
+
+it.layer(testLayer)("Persistent Mode watchdog", (it) => {
+  it.effect("records expiry and interrupts its starting continuation", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projection = yield* ProjectionStore.ProjectionStoreV2;
+      const service = yield* PersistentModeService.PersistentModeService;
+      const threadId = ThreadId.make("thread:persistent-mode-watchdog");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("persistent-mode:thread-create"),
+        threadId,
+        projectId: ProjectId.make("project:persistent-mode"),
+        title: "Persistent Mode test",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "custom",
+        customDuration: { days: 0, hours: 0, minutes: 1 },
+      });
+      const started = yield* service.control({
+        threadId,
+        action: "start",
+        objective: "Complete the fixture",
+      });
+      assert.equal(started.status, "continuing");
+      const duplicate = yield* service.control({
+        threadId,
+        action: "start",
+        objective: "Duplicate",
+      });
+      assert.equal(duplicate.objective, started.objective);
+      assert.equal((yield* projection.getThreadRecords(threadId, ["runs"])).runs.length, 1);
+      yield* TestClock.adjust("1 minute");
+      const ended = yield* service.get(threadId);
+      assert.equal(ended?.status, "runtime_limit_reached");
+      assert.equal(ended?.activeElapsedMs, 60_000);
+      assert.equal(
+        (yield* projection.getThreadRecords(threadId, ["runs"])).runs[0]?.status,
+        "interrupted",
+      );
+    }),
+  );
+});

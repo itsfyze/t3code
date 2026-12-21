@@ -18,6 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as PersistentModeService from "./orchestration-v2/persistentMode/PersistentModeService.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
@@ -3388,6 +3389,7 @@ const layerWsRpc = (
         const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
         const homeWidgets = yield* HomeWidgets.HomeWidgetService;
+        const persistentMode = yield* PersistentModeService.PersistentModeService;
         const workflows = yield* Workflows.Workflows;
         const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
         // The service's messages are built from its own attributes, so they are safe to send.
@@ -3982,6 +3984,13 @@ const layerWsRpc = (
               Effect.andThen(scheduledTasks.setEnabled(input)),
             ),
           [WS_METHODS.homeWidgetsSubscribe]: (_input) => homeWidgets.subscribeList(),
+          [WS_METHODS.persistentModeGet]: (input) => persistentMode.get(input.threadId),
+          [WS_METHODS.persistentModeListActive]: (_input) =>
+            persistentMode.listActive().pipe(Effect.map((sessions) => ({ sessions }))),
+          [WS_METHODS.persistentModeConfigure]: (input) => persistentMode.configure(input),
+          [WS_METHODS.persistentModeUpdateLimit]: (input) => persistentMode.updateLimit(input),
+          [WS_METHODS.persistentModeControl]: (input) => persistentMode.control(input),
+          [WS_METHODS.persistentModeSubscribe]: (input) => persistentMode.subscribe(input.threadId),
           [WS_METHODS.homeWidgetsApplyEdits]: (input) =>
             Effect.annotateCurrentSpan({ "home_widget.id": input.id }).pipe(
               Effect.andThen(homeWidgets.applyEdits(input)),
