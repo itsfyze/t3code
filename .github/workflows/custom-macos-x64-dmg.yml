@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 120
     env:
       T3CODE_TELEMETRY_CHANNEL: dev
+      T3CODE_ALLOW_MISSING_APPLE_SPEECH: "1"
     steps:
       # This repository is public, so Git needs no credentials. checkout's
       # credential cleanup runs submodule foreach even with submodules disabled,
