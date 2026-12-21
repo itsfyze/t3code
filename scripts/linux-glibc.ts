@@ -67,7 +67,11 @@ export async function scanGlibcNeeds(appOutDir: string): Promise<{
           env: { ...process.env, LC_ALL: "C" },
           maxBuffer: 16 * 1024 * 1024,
         });
-        if (stderr.trim()) throw new Error(stderr.trim());
+        const warningLines = stderr
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0 && !/^readelf: Warning:/i.test(line));
+        if (warningLines.length > 0) throw new Error(warningLines.join("\n"));
         const required = parseGlibcNeeds(stdout);
         if (required && compareVersions(required, GLIBC_BUILD_CEILING) > 0) {
           throw new Error(
