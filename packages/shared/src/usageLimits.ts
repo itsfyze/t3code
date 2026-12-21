@@ -513,18 +513,23 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
     const label = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
       if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
-      merge(nativeRowKey(resolveKey, environmentId, provider), {
-        key: `${environmentId}:${provider.instanceId}`,
-        driver: provider.driver,
-        displayName: provider.displayName?.trim() || null,
-        email: provider.auth.email,
-        plan: provider.auth.label,
-        accentColor: provider.accentColor,
-        environments: [{ environmentId, label }],
-        sourceLabel: null,
-        redeem: { environmentId, input: { instanceId: provider.instanceId } },
-        limits: provider.usageLimits,
-      });
+      merge(
+        provider.driver === "codex" && isProviderAccount(provider.instanceId)
+          ? `${environmentId}:${provider.instanceId}`
+          : nativeRowKey(resolveKey, environmentId, provider),
+        {
+          key: `${environmentId}:${provider.instanceId}`,
+          driver: provider.driver,
+          displayName: provider.displayName?.trim() || null,
+          email: provider.auth.email,
+          plan: provider.auth.label,
+          accentColor: provider.accentColor,
+          environments: [{ environmentId, label }],
+          sourceLabel: null,
+          redeem: { environmentId, input: { instanceId: provider.instanceId } },
+          limits: provider.usageLimits,
+        },
+      );
     }
   }
   const labelEnvironment = presentations.size > 1;

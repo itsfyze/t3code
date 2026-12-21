@@ -166,7 +166,7 @@ describe("sidebar accounts", () => {
     ]);
     expect(new Set(entries.map((entry) => entry.account.key)).size).toBe(2);
   });
-  it("does not show old values after sign-out, access denial or unsupported subscriptions", () => {
+  it("does not show old values after sign-out, access denial or unavailable subscriptions", () => {
     const item = provider("local", "a", 45);
     expect(sidebarAccounts(new Map())).toEqual([]);
     for (const override of [
@@ -174,7 +174,6 @@ describe("sidebar accounts", () => {
       { usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } } },
       { usageLimits: { checkedAt, windows: [session], needsUsageAccess: true } },
       { usageLimits: { checkedAt, windows: [], unavailable: { reason: "probeFailed" } } },
-      { usageLimits: { checkedAt, windows: [{ ...weekly, kind: "monthly" }] } },
     ] as const) {
       expect(sidebarAccounts(new Map([environment("local", { ...item, ...override })]))).toEqual(
         [],

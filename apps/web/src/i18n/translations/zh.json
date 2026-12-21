@@ -44,7 +44,6 @@
     ["environment"],
     "."
   ],
-  "b09332cab3bea879": [["provider"], " usage, account ", ["number"]],
   "e57465fc1c0f5e7b": [["label"], ", last known usage"],
   "7ee4b4cdf707a2ee": "Awaiting update",
   "d0dc9743595c7b5d": "5-hour",
@@ -20935,6 +20934,8 @@
   "982fab1ffc4881b4": [["label"], "（", ["shortcut"], "）"],
   "8b0f4fd2fc72dc41": [["start"], " 至 ", ["end"]],
   "40093c0b46900f0d": "用量导航",
+  "5dfab4066b891b2d": "Codex account",
+  "2aaf4a851eac4a73": "All accounts",
   "5adbe01453656c71": "用量时间范围",
   "8751a5e7387b6e20": "用量指标",
   "5261e23d30fab800": "刷新限制",
@@ -20995,6 +20996,7 @@
       }
     ]
   ],
+  "93ce5b0466ca1b4c": "All accounts",
   "19ace67a44293eba": "用量",
   "735721dc1728e03f": [
     "API 估算不包括 ",

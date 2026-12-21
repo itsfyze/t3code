@@ -188,7 +188,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       ? undefined
       : selectedInstanceOptions[0]);
   const accountLabel =
-    activeEntry && isProviderAccount(activeInstanceId) ? activeEntry.displayName : null;
+    activeEntry &&
+    (isProviderAccount(activeInstanceId) ||
+      (activeEntry.driverKind === "codex" &&
+        props.instanceEntries.some(
+          (entry) => entry.driverKind === "codex" && entry.instanceId !== activeInstanceId,
+        )))
+      ? activeEntry.displayName
+      : null;
   const modelTitle = selectedModel
     ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
     : props.model === ANTIGRAVITY_DEFAULT_MODEL
@@ -273,7 +280,15 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       options: props.modelOptionsByInstance.get(selection.instanceId) ?? [],
     });
     const prefix =
-      entry && isProviderAccount(selection.instanceId) ? `${entry.displayName} · ` : "";
+      entry &&
+      (isProviderAccount(selection.instanceId) ||
+        (entry.driverKind === "codex" &&
+          props.instanceEntries.some(
+            (candidate) =>
+              candidate.driverKind === "codex" && candidate.instanceId !== entry.instanceId,
+          )))
+        ? `${entry.displayName} · `
+        : "";
     return {
       ...selection,
       entry,

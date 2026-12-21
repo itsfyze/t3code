@@ -1162,19 +1162,22 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               onTouchStart={(e) => e.stopPropagation()}
             />
 
-            {!isSearching && selectedEntry && isProviderAccount(selectedEntry.instanceId) && (
-              <ModelPickerAccount
-                entry={selectedEntry}
-                onManage={
-                  onOpenProviderSetup
-                    ? () => {
-                        onRequestClose?.();
-                        onOpenProviderSetup(selectedEntry.instanceId);
-                      }
-                    : undefined
-                }
-              />
-            )}
+            {!isSearching &&
+              selectedEntry &&
+              (isProviderAccount(selectedEntry.instanceId) ||
+                (showAccounts && selectedEntry.driverKind === "codex")) && (
+                <ModelPickerAccount
+                  entry={selectedEntry}
+                  onManage={
+                    onOpenProviderSetup
+                      ? () => {
+                          onRequestClose?.();
+                          onOpenProviderSetup(selectedEntry.instanceId);
+                        }
+                      : undefined
+                  }
+                />
+              )}
             <ModelPickerList
               listRef={modelListRef}
               itemKeys={filteredItemKeys}
@@ -1272,7 +1275,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     providerBadgeText={badgeTextByInstanceId.get(model.instanceId)}
                     showAccountName={
                       (isSearching || selectedInstanceId === "favorites") &&
-                      isProviderAccount(model.instanceId)
+                      (isProviderAccount(model.instanceId) ||
+                        (showAccounts &&
+                          sidebarInstanceEntries.some(
+                            (entry) =>
+                              entry.instanceId === model.instanceId && entry.driverKind === "codex",
+                          )))
                     }
                     showNewBadge={model.badge === "new"}
                     unavailable={model.isUnavailable === true}

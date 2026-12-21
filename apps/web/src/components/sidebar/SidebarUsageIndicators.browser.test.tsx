@@ -100,13 +100,23 @@ it("supports keyboard focus, Escape and activation for stale incomplete readings
   const navigate = vi.fn();
   await using screen = await render(
     <UsageStack
-      entries={[{ ...entry("codex"), connected: false, weekly: null }]}
+      entries={[
+        {
+          ...entry("codex"),
+          connected: false,
+          weekly: null,
+          account: {
+            ...entry("codex").account,
+            limits: { ...entry("codex").account.limits, windows: [entry("codex").session!] },
+          },
+        },
+      ]}
       now={now}
       onNavigate={navigate}
     />,
   );
   await userEvent.keyboard("{Tab}");
-  await expect.element(page.getByText("Unavailable")).toBeVisible();
+  await expect.element(page.getByText("Weekly", { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByText(/Last known usage\./)).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
@@ -163,4 +173,39 @@ it("keeps a touch press on the page until the navigation action", async () => {
   expect(navigate).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Open usage" }).click();
   expect(navigate).toHaveBeenCalledTimes(1);
+});
+
+it("keeps differently configured Codex accounts and their navigation independent", async () => {
+  const personal = entry("codex", 86);
+  const work = entry("codex", 45);
+  const navigate = vi.fn();
+  await using screen = await render(
+    <UsageStack
+      now={now}
+      onNavigate={navigate}
+      entries={[
+        { ...personal, account: { ...personal.account, key: "personal", displayName: "Personal" } },
+        {
+          ...work,
+          account: {
+            ...work.account,
+            key: "work",
+            displayName: "Work",
+            limits: {
+              ...work.account.limits,
+              windows: [{ ...work.session!, id: "monthly", kind: "monthly", label: "Monthly" }],
+            },
+          },
+        },
+      ]}
+    />,
+  );
+  await screen.getByRole("button", { name: "Personal" }).hover();
+  await expect.element(page.getByText("86% left")).toBeVisible();
+  await screen.getByRole("button", { name: "Work" }).hover();
+  await expect.element(page.getByText("Monthly", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("45% left")).toBeVisible();
+  await expect.element(page.getByText("86% left")).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Work" }).click();
+  expect(navigate).toHaveBeenCalledWith("work");
 });

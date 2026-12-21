@@ -122,7 +122,9 @@ export function sidebarAccounts(presentations: LimitPresentations): readonly Sid
   const native = collectLimitAccounts(available).flatMap((account) => {
     const session = selectLimitWindow(account.limits.windows, "session");
     const weekly = selectLimitWindow(account.limits.windows, "weekly");
-    return session || weekly ? [{ account, session, weekly }] : [];
+    return session || weekly || (account.driver === "codex" && account.limits.windows.length > 0)
+      ? [{ account, session, weekly }]
+      : [];
   });
   const quota = collectHttpQuotaSources(available).flatMap((source) => {
     const seen = new Set<string>();

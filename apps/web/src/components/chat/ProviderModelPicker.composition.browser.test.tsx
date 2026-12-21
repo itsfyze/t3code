@@ -61,7 +61,7 @@ function Picker({ keybindings = [] }: { keybindings?: ResolvedKeybindingsConfig 
 }
 
 const work = ProviderInstanceId.make("codex-account-fec0def0-1111-4000-8111-111111111111");
-const personal = ProviderInstanceId.make("codex-account-fec0def0-2222-4000-8222-222222222222");
+const personal = ProviderInstanceId.make("codex");
 
 function Accounts({
   onManage,

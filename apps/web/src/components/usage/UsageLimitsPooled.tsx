@@ -39,7 +39,14 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import {
+  PaceIcon,
+  ResetCredits,
+  ResetCreditDialog,
+  barColor,
+  usePaceMark,
+  useResetCredit,
+} from "./UsageLimits";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -812,7 +819,12 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const accounts = collectLimitAccounts(presentations);
+  const codexAccounts = accounts.filter((account) => account.driver === "codex");
+  const pools = collectLimitPools(
+    accounts.filter((account) => account.driver !== "codex"),
+    now,
+  );
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
@@ -821,7 +833,8 @@ export function UsageLimitsPooled({
   );
   return (
     <div className="flex flex-col gap-8">
-      {pools.length === 0 &&
+      {codexAccounts.length === 0 &&
+      pools.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 ? (
@@ -829,6 +842,38 @@ export function UsageLimitsPooled({
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
       ) : null}
+      {codexAccounts.map((account) => (
+        <section
+          key={account.key}
+          id={account.key}
+          className="space-y-2 rounded-lg border border-border px-4 py-3"
+        >
+          <h3 className="flex items-center gap-2 text-sm font-medium">
+            <AccountAvatar account={account} />
+            <AccountName account={account} />
+          </h3>
+          {account.limits.windows.map((window) => (
+            <div
+              key={window.id}
+              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+              <span>{window.label}</span>
+              <span className="flex gap-3 text-muted-foreground tabular-nums">
+                {Math.round(remainingPercent(window))}%
+                <span>{formatResetsIn(window, now, m, "in")}</span>
+              </span>
+            </div>
+          ))}
+          {account.redeem && account.limits.resetCredits ? (
+            <ResetCredits
+              environmentId={account.redeem.environmentId}
+              input={account.redeem.input}
+              credits={account.limits.resetCredits}
+              now={now}
+            />
+          ) : null}
+        </section>
+      ))}
       <SegmentPopoverContext value={segmentPopover}>
         {pools.map((pool) => (
           <Fragment key={pool.driver}>

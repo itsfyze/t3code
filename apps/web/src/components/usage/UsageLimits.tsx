@@ -1,3 +1,4 @@
+import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
@@ -395,14 +396,17 @@ export function ResetCredits({
 
 /** Advance now only on explicit refresh to avoid page repaints from ticking. */
 export function UsageLimitsSection({
+  accountKey,
   selectedEnvironmentIds,
   hiddenProviders,
   now,
 }: {
+  readonly accountKey?: string | undefined;
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly now: number;
 }) {
+  const minute = Date.parse(useNowMinute() + ":00Z");
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const hiddenDrivers = new Set<ServerProvider["driver"]>(
     [...hiddenProviders].map((provider) => PROVIDER_PRESENTATION[provider].driverKind),
@@ -412,7 +416,8 @@ export function UsageLimitsSection({
     [...presentations].flatMap(([id, presentation]) => {
       if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(id)) return [];
       const config = presentation.serverConfig;
-      if (hiddenDrivers.size === 0 || config === null) return [[id, presentation] as const];
+      if ((hiddenDrivers.size === 0 && !accountKey) || config === null)
+        return [[id, presentation] as const];
       return [
         [
           id,
@@ -420,18 +425,29 @@ export function UsageLimitsSection({
             ...presentation,
             serverConfig: {
               ...config,
-              providers: config.providers.filter((provider) => isVisible(provider.driver)),
-              usageLimitSources: config.usageLimitSources?.flatMap((source) => {
-                const accounts = source.accounts.filter((account) => isVisible(account.driver));
-                return accounts.length === 0 && source.accounts.length > 0
-                  ? []
-                  : [{ ...source, accounts }];
-              }),
+              providers: config.providers.filter(
+                (provider) =>
+                  isVisible(provider.driver) &&
+                  (!accountKey || `${id}:${provider.instanceId}` === accountKey),
+              ),
+              usageLimitSources: accountKey
+                ? []
+                : config.usageLimitSources?.flatMap((source) => {
+                    const accounts = source.accounts.filter((account) => isVisible(account.driver));
+                    return accounts.length === 0 && source.accounts.length > 0
+                      ? []
+                      : [{ ...source, accounts }];
+                  }),
             },
           },
         ] as const,
       ];
     }),
   );
-  return <UsageLimitsPooled presentations={selected} now={now} />;
+  return (
+    <UsageLimitsPooled
+      presentations={selected}
+      now={Number.isFinite(minute) ? Math.max(now, minute) : now}
+    />
+  );
 }

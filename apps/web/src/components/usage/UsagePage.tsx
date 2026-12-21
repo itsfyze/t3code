@@ -1,7 +1,9 @@
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useAtomValue } from "@effect/atom-react";
+import { environmentPresentations } from "../../state/presentation";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Atom } from "effect/reactivity";
 import {
@@ -37,7 +39,6 @@ import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { resolveHour12 } from "../../timestampFormat";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { environmentPresentations } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
@@ -187,6 +188,19 @@ function UsageModelDialogHost({
 }
 
 export function UsagePage() {
+  const { account, limits } = useSearch({ from: "/_chat/usage" });
+  const navigate = useNavigate();
+  const accountPresentations = useAtomValue(
+    environmentPresentations.presentationsWithProvidersAtom,
+  );
+  const accountOptions = [...accountPresentations].flatMap(([environmentId, presentation]) =>
+    (presentation.serverConfig?.providers ?? [])
+      .filter((provider) => provider.driver === "codex" && provider.auth.status === "authenticated")
+      .map((provider) => ({
+        key: `${environmentId}:${provider.instanceId}`,
+        name: provider.displayName ?? String(provider.instanceId),
+      })),
+  );
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
@@ -209,7 +223,7 @@ export function UsagePage() {
       preferences.windowDays === 1 ? "hour" : "day",
     ),
   }));
-  const metric = preferences.metric;
+  const metric = limits ? "limits" : preferences.metric;
   const showingLimits = metric === "limits";
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
@@ -228,7 +242,7 @@ export function UsagePage() {
     shown,
     isPartial,
     refresh,
-  } = useUsage(window, selectedEnvironmentIds, hiddenProviders);
+  } = useUsage(window, selectedEnvironmentIds, hiddenProviders, account);
   const merged = shown?.merged ?? answeredUsage;
   const shownWindow = shown?.window ?? window;
   const shownWindowIsAllTime = shownWindow.sinceDay === ALL_TIME_SINCE_DAY;
@@ -274,6 +288,8 @@ export function UsagePage() {
 
   const updatePreferences = (patch: Partial<UsagePagePreferences>) => {
     const nextPreferences = { ...preferences, ...patch };
+    if (patch.metric !== undefined && limits)
+      void navigate({ to: "/usage", search: account ? { account } : {} });
     setPreferences(nextPreferences);
     saveUsagePagePreferences(nextPreferences);
   };
@@ -415,6 +431,39 @@ export function UsagePage() {
             onChange={(next) => updatePreferences({ hiddenProviders: next })}
           />
         </WorkspaceBreadcrumbItem>
+        {accountOptions.length > 0 ? (
+          <WorkspaceBreadcrumbItem>
+            <Select
+              value={account ?? ""}
+              onValueChange={(value) =>
+                void navigate({
+                  to: "/usage",
+                  search: {
+                    ...(value ? { account: value } : {}),
+                    ...(showingLimits ? { limits: true } : {}),
+                  },
+                })
+              }
+            >
+              <SelectTrigger size="sm" aria-label={gt`Codex account`}>
+                <SelectValue>
+                  {accountOptions.find((option) => option.key === account)?.name ??
+                    gt`All accounts`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="">
+                  <T>All accounts</T>
+                </SelectItem>
+                {accountOptions.map((option) => (
+                  <SelectItem key={option.key} value={option.key}>
+                    {option.name}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </WorkspaceBreadcrumbItem>
+        ) : null}
       </WorkspaceBreadcrumb>
       {!showingLimits ? (
         <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
@@ -551,6 +600,7 @@ export function UsagePage() {
               </p>
             ) : showingLimits ? (
               <UsageLimitsSection
+                accountKey={account}
                 selectedEnvironmentIds={selectedEnvironmentIds}
                 hiddenProviders={hiddenProviders}
                 now={limitsNow}
