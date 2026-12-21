@@ -421,12 +421,13 @@ export function UsagePage() {
         (presentation.serverConfig?.providers ?? []).some(usesChatGptSharing),
     );
 
+  const showYear = shownWindowAllTime.sinceDay.slice(0, 4) !== shownWindowAllTime.untilDay.slice(0, 4);
   const windowLabel =
     shownWindowIsAllTime && earliestDataDay === null
       ? gt`All time`
       : shownHourly && shownWindow.sinceTime !== undefined && shownWindow.untilTime !== undefined
         ? gt`${{ start: formatDateTimeShort(shownWindow.sinceTime, shownWindow.timeZone, hour12, locale) }} to ${{ end: formatDateTimeShort(shownWindow.untilTime, shownWindow.timeZone, hour12, locale) }}`
-        : gt`${{ start: formatDayShort(shownWindowAllTime.sinceDay, locale) }} to ${{ end: formatDayShort(shownWindowAllTime.untilDay, locale) }}`;
+        : gt`${{ start: formatDayShort(shownWindowAllTime.sinceDay, locale, { includeYear: showYear }) }} to ${{ end: formatDayShort(shownWindowAllTime.untilDay, locale, { includeYear: showYear }) }}`;
   const windowOptionLabel = WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label;
   const topbarContent = (
     <>
@@ -1077,8 +1078,8 @@ function UsageOverview({
                               locale,
                             )
                           : (period as { endDay?: string }).endDay
-                            ? `${formatDayShort(period.day, locale)} – ${formatDayShort((period as { endDay?: string }).endDay as string, locale)}`
-                            : formatDayShort(period.day, locale)}
+                            ? `${formatDayShort(period.day, locale, { includeYear: showYear })} – ${formatDayShort((period as { endDay?: string }).endDay as string, locale, { includeYear: showYear })}`
+                            : formatDayShort(period.day, locale, { includeYear: showYear })}
                       </td>
                       {activeProviders.map((provider) => (
                         <td
