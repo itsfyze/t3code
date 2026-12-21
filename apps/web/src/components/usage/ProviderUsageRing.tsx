@@ -55,6 +55,7 @@ export function UsageLogo({ account }: { account: RingAccount }) {
       accentColor={account.accentColor}
       acpRegistryIconUrl={account.iconUrl}
       showBadge={account.driver === "codex" && Boolean(account.displayName)}
+      size="compact"
       className="size-[18px]"
       iconClassName="size-[18px]"
     />
