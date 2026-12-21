@@ -39,6 +39,7 @@ import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { BUILT_IN_USAGE_DRIVERS, type BuiltInUsageReadersEnv } from "../provider/builtInDrivers.ts";
+import { accountConfigurationProblem } from "../provider/Drivers/ProviderAccounts.ts";
 import type { ProviderDriver } from "@t3tools/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -738,7 +739,9 @@ export const make = Effect.gen(function* () {
     access: "allowed" | "unasked" = "allowed",
   ) {
     const entries = Object.entries(settings.providerInstances).filter(
-      ([, instance]) => instance.driver === driver.driverKind,
+      ([id, instance]) =>
+        instance.driver === driver.driverKind &&
+        accountConfigurationProblem(id, instance) === undefined,
     );
     const defaultId = defaultInstanceIdForDriver(driver.driverKind);
     if (

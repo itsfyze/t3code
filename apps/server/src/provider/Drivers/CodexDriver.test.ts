@@ -736,7 +736,12 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex auth watch",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        // Keep app-server in the argument array even when PATH resolves codex to a .cmd wrapper.
+        config: {
+          ...CodexDriver.defaultConfig(),
+          homePath: codexHome,
+          binaryPath: process.execPath,
+        },
       }).pipe(
         // OS watchers can miss events written right after they start, so the test supplies them.
         Effect.provideService(FileSystem.FileSystem, {
@@ -792,7 +797,12 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex home change",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        // Keep app-server in the argument array even when PATH resolves codex to a .cmd wrapper.
+        config: {
+          ...CodexDriver.defaultConfig(),
+          homePath: codexHome,
+          binaryPath: process.execPath,
+        },
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, {
           ...fs,
@@ -856,7 +866,12 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex missing home",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        // Keep app-server in the argument array even when PATH resolves codex to a .cmd wrapper.
+        config: {
+          ...CodexDriver.defaultConfig(),
+          homePath: codexHome,
+          binaryPath: process.execPath,
+        },
       }).pipe(
         Effect.provideService(CodexHomeParentWatcher, silentParentWatcher),
         Effect.provideService(FileSystem.FileSystem, {

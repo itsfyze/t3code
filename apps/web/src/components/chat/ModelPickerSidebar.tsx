@@ -1,5 +1,5 @@
 import { Toolbar } from "@base-ui/react/toolbar";
-import { type ProviderInstanceId } from "@t3tools/contracts";
+import { isProviderAccount, type ProviderInstanceId } from "@t3tools/contracts";
 import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
 import { msg, T, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
@@ -62,6 +62,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
   setHoveredInstanceId: Dispatch<SetStateAction<ProviderInstanceId | null>>;
 }) {
+  const account = isProviderAccount(props.entry.instanceId);
   const isUnavailable = !isProviderInstancePickerReady(props.entry);
   const isContextDisabled = props.disabledInstanceIds?.has(props.entry.instanceId) ?? false;
   const unavailableSelectionIsReachable =
@@ -78,6 +79,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
     <Toolbar.Button
       className={cn(
         RAIL_BUTTON_CLASS_NAME,
+        account ? "aspect-auto flex-col gap-0.5 py-1" : "aspect-auto h-9",
         isDisabled && "opacity-50 cursor-not-allowed hover:bg-transparent",
       )}
       data-provider-accent-color={props.entry.accentColor}
@@ -118,6 +120,11 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
               : "color-mix(in oklab, var(--muted) 30%, transparent)"
         }
       />
+      {account && (
+        <span dir="auto" className="w-full truncate px-0.5 text-2xs font-medium">
+          {props.entry.displayName}
+        </span>
+      )}
     </Toolbar.Button>
   );
 
@@ -181,7 +188,10 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
 
   return (
     <Toolbar.Root
-      className="flex w-11 shrink-0 flex-col overflow-hidden bg-muted/30"
+      className={cn(
+        "flex w-11 shrink-0 flex-col overflow-hidden bg-muted/30",
+        props.instanceEntries.some((entry) => isProviderAccount(entry.instanceId)) && "w-17",
+      )}
       data-model-picker-sidebar="true"
       aria-label={m(msg("Providers"))}
       orientation="vertical"
@@ -210,7 +220,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                   <TooltipTrigger
                     render={
                       <Toolbar.Button
-                        className={RAIL_BUTTON_CLASS_NAME}
+                        className={cn(RAIL_BUTTON_CLASS_NAME, "aspect-auto h-9")}
                         onClick={() => props.onSelectInstance("favorites")}
                         type="button"
                         aria-label={m(msg("Favorites"))}
@@ -259,7 +269,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                 <Toolbar.Button
                   className={cn(
                     RAIL_BUTTON_CLASS_NAME,
-                    "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
+                    "aspect-auto h-9 text-muted-foreground hover:text-foreground focus-visible:text-foreground",
                   )}
                   onClick={props.onAddProvider}
                   type="button"

@@ -651,6 +651,8 @@ export interface ProviderAdapterTurnInput {
   readonly runId: RunId;
   readonly runOrdinal: number;
   readonly nativeThreadHasTurns?: boolean;
+  /** Stateless chat APIs receive only the history already delivered to this conversation. */
+  readonly chatHistory?: ReadonlyArray<OrchestrationV2HistoricalMessage>;
   readonly providerTurnOrdinal: number;
   readonly restartContinuationOfRunId?: RunId;
   readonly resume?: true;

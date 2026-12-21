@@ -1,4 +1,4 @@
-import type { ModelSelection, ServerProvider } from "@t3tools/contracts";
+import { isProviderAccount, type ModelSelection, type ServerProvider } from "@t3tools/contracts";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 
@@ -13,6 +13,7 @@ export function resolveUnstartedThreadModelSelection(
   resolveDefault: () => ModelSelection | null,
 ): ModelSelection {
   const selection = thread.modelSelection;
+  if (isProviderAccount(selection.instanceId)) return selection;
   if (thread.latestRun !== null || thread.itemCount > 0 || thread.runtime) return selection;
   const provider = providers.find((entry) => entry.instanceId === selection.instanceId);
   const unusable =
@@ -22,5 +23,7 @@ export function resolveUnstartedThreadModelSelection(
       (!provider.installed &&
         // A provider's first status, before its check finishes, also reads as not installed.
         !(provider.status === "warning" && provider.auth.status === "unknown")));
-  return (unusable ? resolveDefault() : null) ?? selection;
+  if (!unusable) return selection;
+  const candidate = resolveDefault();
+  return candidate && !isProviderAccount(candidate.instanceId) ? candidate : selection;
 }

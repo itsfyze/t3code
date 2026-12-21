@@ -1,6 +1,7 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
   codexMcpToolApprovalKey,
+  isProviderAccount,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
@@ -95,6 +96,7 @@ export function fallbackTextGenerationModelSelection(
     ),
   ];
   for (const [instanceId, driver] of candidates) {
+    if (isProviderAccount(instanceId)) continue;
     for (const selection of selectionsFor(instanceId, driver)) {
       if (isEnabled(instanceId, driver, selection.model)) return selection;
     }
@@ -133,6 +135,7 @@ export function resolveSourceControlWriterModelSelection(
   projectId: ProjectId | null,
 ): ModelSelection {
   const selection = settings.sourceControlWriterModelSelection;
+  if (selection && isProviderAccount(selection.instanceId)) return selection;
   return selection &&
     resolveTextGenerationSelectionEnabled(settings, projectId, selection.instanceId) &&
     isTextGenerationTargetUsable(settings, providers, selection.instanceId)
@@ -158,6 +161,7 @@ export function resolveReviewGuideModelSelection(
   projectId: ProjectId | null,
 ): ModelSelection {
   const selection = settings.reviewGuideModelSelection;
+  if (selection && isProviderAccount(selection.instanceId)) return selection;
   // Text generators and non-investigating agents cannot investigate a checkout read-only.
   return selection &&
     textGeneratorForSelection(settings, selection.instanceId) === undefined &&
@@ -173,6 +177,7 @@ export function resolveSpeechPostProcessingModelSelection(
   providers?: ReadonlyArray<ServerProvider>,
 ): ModelSelection {
   const selection = settings.speechPostProcessingModelSelection;
+  if (selection && isProviderAccount(selection.instanceId)) return selection;
   return selection &&
     isModelSelectionProviderEnabled(settings, selection) &&
     isTextGenerationTargetUsable(settings, providers, selection.instanceId)

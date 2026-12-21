@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   updateProvider: vi.fn(),
   uninstall: vi.fn(),
+  logout: vi.fn(),
   acceptUrlAuth: vi.fn(),
   updateSettings: vi.fn(),
   updateModelPreferences: vi.fn(),
@@ -43,13 +44,14 @@ vi.mock(import("../../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const providers = Atom.make<ReadonlyArray<ServerProvider>>([]).pipe(Atom.keepAlive);
   state.providers = providers;
-  const config = Atom.make(null);
+  const config = Atom.make({ environment: { capabilities: { providerAccounts: true } } });
   const providerAuth = Atom.make(null);
   state.providerAuthQuery = providerAuth;
   const commandLabels = {
     refreshProviders: "refresh",
     updateProvider: "update",
     uninstallAcpRegistryManagedBinary: "uninstall",
+    logoutProviderAuth: "logout",
     acceptAcpRegistryUrlAuth: "accept-url-auth",
   } as const;
   const labelled = Object.fromEntries(
@@ -77,6 +79,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
       refresh: state.refresh,
       update: state.updateProvider,
       uninstall: state.uninstall,
+      logout: state.logout,
       "accept-url-auth": state.acceptUrlAuth,
     })[command.label ?? ""] ?? vi.fn()) as never,
 }));
@@ -244,11 +247,28 @@ async function setup() {
   state.refresh.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.updateProvider.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.uninstall.mockReset().mockResolvedValue(AsyncResult.success({}));
+  state.logout.mockReset().mockResolvedValue(AsyncResult.success({ phase: "idle" }));
   state.acceptUrlAuth.mockReset().mockResolvedValue(AsyncResult.success({ accepted: true }));
   await setProviders([]);
 }
 
 describe("EnvironmentProviderSettings routing", () => {
+  it("only lists configured Groq profiles and never invents an enabled default", async () => {
+    await setup();
+    const instanceId = ProviderInstanceId.make("groq-account-12345678-9abc-4012-89ab-0123456789ab");
+    const driver = ProviderDriverKind.make("groq");
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: {
+        [instanceId]: { driver, enabled: true, displayName: "Lab profile" },
+      },
+    };
+    await setProviders([{ ...provider(), instanceId, driver }]);
+    await using _screen = await render(panel());
+    await expect.element(page.getByText("Lab profile", { exact: true }).first()).toBeVisible();
+    expect(page.getByText("Groq", { exact: true }).elements()).toHaveLength(0);
+  });
+
   it("does not substitute another account when the requested instance was removed", async () => {
     await setup();
     await setProviders([provider()]);
@@ -452,6 +472,40 @@ describe("EnvironmentProviderSettings instance removal", () => {
     await userEvent.click(page.getByRole("switch", { name: "Automatically update provider CLIs" }));
 
     expect(state.updateSettings).toHaveBeenCalledWith({ autoUpdateProviders: true });
+  });
+
+  it("signs out only the chosen account and preserves it when sign-out fails and removal is declined", async () => {
+    await setup();
+    const id = ProviderInstanceId.make("codex-account-fec0def0-2222-4000-8222-222222222222");
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: {
+        [id]: {
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          displayName: "Work",
+          config: { homePath: `~/.t3/accounts/${id}`, setupMode: "existing" },
+        },
+      },
+    };
+    await setProviders([provider(), { ...provider(), instanceId: id, displayName: "Work" }]);
+    await using _screen = await render(panel({ targetInstanceId: id }));
+    const remove = page.getByRole("button", { name: "Remove account Work" });
+    state.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    state.logout.mockResolvedValueOnce(AsyncResult.success({ phase: "failed" }));
+    await userEvent.click(remove);
+    await vi.waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(2));
+    expect(state.logout).toHaveBeenCalledWith({ environmentId, input: { instanceId: id } });
+    expect(state.mutateProviderInstance).not.toHaveBeenCalled();
+    state.confirm.mockResolvedValueOnce(true);
+    await userEvent.click(remove);
+    await vi.waitFor(() =>
+      expect(state.mutateProviderInstance).toHaveBeenCalledWith({
+        operation: "remove",
+        instanceId: id,
+      }),
+    );
+    expect(state.logout).toHaveBeenCalledTimes(2);
   });
 
   it("records the latest server checkedAt on refresh completion after a concurrent provider push", async () => {

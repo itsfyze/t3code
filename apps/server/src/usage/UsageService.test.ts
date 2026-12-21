@@ -128,6 +128,20 @@ const WINDOW: UsageSummaryInput = {
   untilDay: UsageDay.make("2026-08-02"),
 };
 
+/** All time: sentinel start far before any record, exactly as the web client sends it. */
+const ALL_TIME_WINDOW: UsageSummaryInput = {
+  timeZone: "UTC",
+  sinceDay: UsageDay.make("1999-01-01"),
+  untilDay: UsageDay.make("2026-08-02"),
+};
+
+/** Just past 90 days before the window end (2026-08-02), so a 90-day read must skip it. */
+const QUARTER_WINDOW: UsageSummaryInput = {
+  timeZone: "UTC",
+  sinceDay: UsageDay.make("2026-05-04"),
+  untilDay: UsageDay.make("2026-08-02"),
+};
+
 const setup = Effect.gen(function* () {
   const home = yield* Effect.promise(() =>
     NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "usage-service-test-")),
@@ -735,6 +749,59 @@ describe("UsageService", () => {
         Effect.provide(layerService({ prefix: "usage-compressed-codex", home, settings })),
       );
     }),
+  );
+
+  it.effect(
+    "All time includes records older than 90 days and one year without double counting",
+    () =>
+      Effect.gen(function* () {
+        const { home, settings } = yield* setup;
+        const sessions = NodePath.join(home, "codex", "sessions");
+        const rollout = (id: string, output: number, timestamp: string) =>
+          [
+            { type: "session_meta", payload: { id } },
+            { type: "turn_context", payload: { model: "gpt-6-astra" } },
+            {
+              type: "event_msg",
+              timestamp,
+              payload: {
+                type: "token_count",
+                info: { last_token_usage: { input_tokens: 10, output_tokens: output } },
+              },
+            },
+          ]
+            .map((line) => encodeUnknownJsonString(line))
+            .join("\n") + "\n";
+        yield* Effect.promise(async () => {
+          await NodeFSP.mkdir(sessions, { recursive: true });
+          await NodeFSP.writeFile(
+            NodePath.join(sessions, "recent.jsonl"),
+            rollout("recent-session", 17, "2026-08-01T10:00:00Z"),
+          );
+          // Older than the 90-day window and older than one year.
+          await NodeFSP.writeFile(
+            NodePath.join(sessions, "archived.jsonl"),
+            rollout("archived-session", 13, "2024-06-01T10:00:00Z"),
+          );
+        });
+        yield* Effect.gen(function* () {
+          const service = yield* UsageService.make;
+          const allTime = yield* service.readSummary(ALL_TIME_WINDOW);
+          assert.strictEqual(totalOutputTokens(allTime), 30);
+          // The 90-day window keeps working and excludes the archived record.
+          const quarter = yield* service.readSummary(QUARTER_WINDOW);
+          assert.strictEqual(totalOutputTokens(quarter), 17);
+          // Repeated all-time reads are stable; records are counted once.
+          assert.strictEqual(totalOutputTokens(yield* service.readSummary(ALL_TIME_WINDOW)), 30);
+          assert.deepStrictEqual(
+            (yield* service.readSummary(ALL_TIME_WINDOW)).buckets,
+            allTime.buckets,
+          );
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(layerService({ prefix: "usage-all-time", home, settings })),
+        );
+      }),
   );
 
   it.effect(
@@ -3391,7 +3458,7 @@ describe("UsageService", () => {
             [ProviderInstanceId.make("pi")]: {
               driver: ProviderDriverKind.make("pi"),
               enabled: true,
-              config: { launchArgs: `--session-dir ${piSessionDir} --no-mcp` },
+              config: { launchArgs: `--session-dir "${piSessionDir}" --no-mcp` },
             },
             [ProviderInstanceId.make("cursor")]: {
               driver: ProviderDriverKind.make("cursor"),
@@ -3436,7 +3503,8 @@ describe("UsageService", () => {
           assert.notInclude(persistedText, cursorSecret);
           assert.notInclude(persistedText, mcpSecret);
           assert.notInclude(persistedText, "--no-mcp");
-          assert.include(persistedText, piSessionDir);
+          // The JSON cache stores each key as a JSON-encoded tuple, so Windows separators are escaped twice.
+          assert.include(persistedText, JSON.stringify(JSON.stringify(piSessionDir)).slice(1, -1));
           assert.include(persistedText, "sha256:");
 
           // Restart serves provisional directly from usage-summary-cache-v1.json with refreshing: true.

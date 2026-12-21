@@ -75,6 +75,32 @@ describe("new thread model fallback", () => {
   };
   it.each([
     ["exhausted default", {}, fallback],
+    [
+      "same driver, different account",
+      { providers: [limited, { ...available, driver: limited.driver }] },
+      selection,
+    ],
+    [
+      "explicit profile fallback",
+      {
+        fallbackSelection: {
+          ...fallback,
+          instanceId: ProviderInstanceId.make(
+            "claudeAgent-account-01234567-1234-4123-8123-abcdef123456",
+          ),
+        },
+        providers: [
+          limited,
+          {
+            ...available,
+            instanceId: ProviderInstanceId.make(
+              "claudeAgent-account-01234567-1234-4123-8123-abcdef123456",
+            ),
+          },
+        ],
+      },
+      selection,
+    ],
     ["explicit selection", { explicitSelection: selection }, selection],
     ["expired window", { now: Date.parse("2026-09-04T00:00:00Z") }, selection],
     [

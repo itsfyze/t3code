@@ -42,6 +42,7 @@ import {
   type TerminalWriteInput,
   ClaudeSettings,
   CodexSettings,
+  isProviderAccount,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import { makeKeyedCoalescingWorker } from "@t3tools/shared/KeyedCoalescingWorker";
@@ -89,6 +90,11 @@ import {
   withCodexSqliteHome,
 } from "../provider/Drivers/CodexHomeLayout.ts";
 import { makeClaudeEnvironment } from "../provider/Drivers/ClaudeHome.ts";
+import {
+  accountConfigurationProblem,
+  accountEnvironment,
+  isAccountEnvironmentOverride,
+} from "../provider/Drivers/ProviderAccounts.ts";
 import type { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { increment, terminalSessionsTotal } from "../observability/Metrics.ts";
@@ -2202,8 +2208,16 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
   if (instance === undefined) {
     return yield* new TerminalProviderInstanceNotFoundError({ providerInstanceId });
   }
+  const problem = accountConfigurationProblem(providerInstanceId, instance);
+  if (problem) {
+    return yield* new TerminalProviderEnvironmentError({
+      providerInstanceId,
+      cause: new Error(problem),
+    });
+  }
 
   let resolved = yield* mergeProviderInstanceEnvironment(instance.environment, input.env ?? {});
+  const isolated = isProviderAccount(providerInstanceId) && instance.driver !== "groq";
   let vendorCli = instance.driver === "antigravity";
   if (instance.driver === "codex") {
     const config = decodeCodexSettings(instance.config ?? {});
@@ -2223,11 +2237,15 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
       ).pipe(Effect.provideService(Path.Path, input.path));
       const sqliteHome = withCodexSqliteHome(layout, effective).CODEX_SQLITE_HOME;
       if (layout.effectiveHomePath)
-        resolved = {
-          ...resolved,
-          ...(sqliteHome !== effective.CODEX_SQLITE_HOME ? { CODEX_SQLITE_HOME: sqliteHome } : {}),
-          CODEX_HOME: layout.effectiveHomePath,
-        };
+        resolved = isolated
+          ? accountEnvironment(resolved, "codex", layout.effectiveHomePath)
+          : {
+              ...resolved,
+              ...(sqliteHome !== effective.CODEX_SQLITE_HOME
+                ? { CODEX_SQLITE_HOME: sqliteHome }
+                : {}),
+              CODEX_HOME: layout.effectiveHomePath,
+            };
     }
   } else if (instance.driver === "claudeAgent") {
     vendorCli = true;
@@ -2257,9 +2275,11 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
     env: Object.fromEntries(
       Object.entries(resolved).filter((entry): entry is [string, string] => entry[1] !== undefined),
     ),
-    unset: (instance.environment ?? []).flatMap((variable) =>
-      typeof variable.value === "string" ? [] : [variable.name],
-    ),
+    unset: isolated
+      ? Object.keys(yield* HostProcess.Environment).filter(isAccountEnvironmentOverride)
+      : (instance.environment ?? []).flatMap((variable) =>
+          typeof variable.value === "string" ? [] : [variable.name],
+        ),
   } satisfies ProviderInstanceTerminalEnvironment;
 });
 

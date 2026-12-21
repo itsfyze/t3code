@@ -452,17 +452,17 @@ export function downsampleDailyTotals(
     const bucket = periods.slice(start, start + groupSize);
     const day = bucket[0]!;
     const endDay = bucket[bucket.length - 1] ?? day;
-    const group: { day: string; endDay?: string; costUsd: number; totalTokens: number; byProvider: Map<any, any> } = {
+    const group = {
       day,
-      endDay: endDay !== day ? endDay : undefined,
+      ...(endDay !== day ? { endDay } : {}),
       costUsd: 0,
       totalTokens: 0,
-      byProvider: new Map(),
+      byProvider: new Map<UsageProviderKind, { costUsd: number; totalTokens: number }>(),
     };
     for (const period of bucket) {
       addDailyTotals(group, byDay.get(period));
     }
-    groups.push(group as DownsampledDailyTotals);
+    groups.push(group);
   }
   return groups;
 }

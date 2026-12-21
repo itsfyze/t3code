@@ -20,6 +20,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   defaultInstanceIdForDriver,
+  isProviderAccount,
   type EnvironmentId,
   type AcpRegistryUrlAuthAction,
   PROVIDER_DISPLAY_NAMES,
@@ -100,6 +101,7 @@ import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
+import { accountNameTaken } from "./AddProviderInstanceDialog.logic";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
@@ -606,6 +608,10 @@ export function EnvironmentProviderSettings({
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider, {
     reportFailure: false,
   });
+  const logout = useAtomCommand(serverEnvironment.logoutProviderAuth, {
+    reportFailure: false,
+    reportDefect: false,
+  });
   const uninstallAcpRegistryManagedBinary = useAtomCommand(
     serverEnvironment.uninstallAcpRegistryManagedBinary,
     { reportFailure: false },
@@ -836,6 +842,33 @@ export function EnvironmentProviderSettings({
       typeof buildProviderInstanceUpdatePatch
     >[0]["textGenerationModelSelection"],
   ) => {
+    if (
+      (isProviderAccount(instanceId) || next.driver === "groq") &&
+      registry.get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+        .providerAccounts !== true
+    ) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not update provider instance`,
+        description: gt`This environment does not support this setting. Update T3 Code on it.`,
+      });
+      return false;
+    }
+    if (
+      isProviderAccount(instanceId) &&
+      settings.providerInstances[instanceId]?.displayName !== next.displayName &&
+      (!next.displayName?.trim() ||
+        accountNameTaken(
+          settings.providerInstances,
+          next.driver,
+          next.displayName,
+          providerClients.get(next.driver)?.label ?? next.driver,
+          instanceId,
+        ))
+    ) {
+      toastManager.add({ type: "error", title: gt`Choose a different name for this account.` });
+      return false;
+    }
     const { providerInstances: _providerInstances, ...patch } = buildProviderInstanceUpdatePatch({
       settings,
       instanceId,
@@ -852,7 +885,7 @@ export function EnvironmentProviderSettings({
         type: "error",
         title: gt`Could not update provider instance`,
         description:
-          error instanceof Error
+          !isProviderAccount(instanceId) && next.driver !== "groq" && error instanceof Error
             ? (thrownErrorMessage(error, resolveNow) ?? error.message)
             : gt`The settings update failed.`,
       });
@@ -898,10 +931,37 @@ export function EnvironmentProviderSettings({
 
   const deleteInstance = useStableCallback(
     async (instanceId: ProviderInstanceId, instance: ProviderInstanceConfig) => {
+      if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
+      const isAccount = isProviderAccount(instanceId);
+      const nativeAccount =
+        isAccount && (instance.driver === "codex" || instance.driver === "claudeAgent");
       const confirmed = await confirmProviderInstanceRemoval(
-        gt`Remove the ${{ provider: providerInstanceName(instance) }} provider instance?`,
+        isAccount
+          ? gt`Remove ${{ account: providerInstanceName(instance) }}? Conversations and usage history will be kept.`
+          : gt`Remove the ${{ provider: providerInstanceName(instance) }} provider instance?`,
+        nativeAccount ? gt` Sign-out stops running threads for this account.` : "",
       );
       if (!confirmed) return;
+      if (nativeAccount) {
+        const provider = registry
+          .get(serverEnvironment.providersValueAtom(environmentId))
+          ?.find((item) => item.instanceId === instanceId);
+        const supported =
+          registry.get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+            .providerAccounts === true;
+        if (provider?.auth.status !== "unauthenticated") {
+          const result =
+            supported && provider?.driver === instance.driver
+              ? await logout({ environmentId, input: { instanceId } })
+              : null;
+          if (!result || result._tag === "Failure" || result.value.phase === "failed") {
+            const proceed = await confirmProviderInstanceRemoval(
+              gt`Sign-out could not be verified. Remove ${{ account: providerInstanceName(instance) }} from T3 Code anyway? Its CLI credentials may remain on ${{ environment: environmentLabel }}.`,
+            );
+            if (!proceed) return;
+          }
+        }
+      }
       const updateResult = await persistProviderInstance({
         operation: "remove",
         instanceId,

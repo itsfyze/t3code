@@ -237,6 +237,7 @@ import {
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "../../provider/Drivers/ClaudeHome.ts";
+import { isAccountHome } from "../../provider/Drivers/ProviderAccounts.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   resolveClaudeCatalogContextWindowTokens,
@@ -2866,6 +2867,8 @@ export function makeClaudeQueryOptions(input: {
       ? { pathToClaudeCodeExecutable: input.settings.binaryPath }
       : {}),
     ...(environment === undefined ? {} : { env: environment }),
+    // Project and local settings can inject an API key that takes priority over the selected login.
+    ...(isAccountHome(environment?.CLAUDE_CONFIG_DIR) ? { settingSources: ["user"] } : {}),
     ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
     systemPrompt: {
       type: "preset" as const,

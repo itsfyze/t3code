@@ -6,6 +6,7 @@ import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
+import { windowsBundleResolver } from "../../scripts/lib/windows-bundle-resolver.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 const repoEnv = loadRepoEnv();
@@ -14,6 +15,11 @@ const domTests = ["src/preview/PickPreload.test.ts"];
 // Install only bundle externals; the server bundle already carries its dependency tree.
 const isMainProcessExternal = (id: string) =>
   id === "electron" || id.startsWith("electron/") || isDesktopRuntimeExternalDependency(id);
+const windowsResolver = windowsBundleResolver(
+  import.meta.url,
+  (id) => import.meta.resolve(id),
+  isMainProcessExternal,
+);
 const shouldLaunchElectronAfterPack = process.env.T3CODE_DESKTOP_DEV === "1";
 // tsdown runs onSuccess through a shell. dash forks instead of exec'ing the last command, which
 // would leave an `sh` between `vp pack` and the supervisor and hide `vp pack` dying from it.
@@ -45,7 +51,11 @@ const pageWorldFunction = (): Rolldown.Plugin => ({
   name: "t3code:preview-page-world",
   async load(id) {
     if (!PAGE_WORLD_MODULE.test(id)) return null;
-    const bundle = await Rolldown.rolldown({ input: id, platform: "browser" });
+    const bundle = await Rolldown.rolldown({
+      input: id,
+      platform: "browser",
+      plugins: [windowsResolver],
+    });
     try {
       const { output } = await bundle.generate({ format: "iife", name: "pageWorld" });
       for (const file of await bundle.watchFiles) this.addWatchFile(file);
@@ -110,6 +120,7 @@ export default defineConfig({
         },
       },
       outputOptions: { codeSplitting: false },
+      plugins: [windowsResolver],
       entry: ["src/main.ts"],
       clean: true,
       deps: {
@@ -126,6 +137,7 @@ export default defineConfig({
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
       define: publicConfigDefine,
+      plugins: [windowsResolver],
       entry: [
         "src/backend/DesktopBackendRecoveryWorker.ts",
         "src/electron/WindowsForegroundFocusWorker.ts",
@@ -147,6 +159,7 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
+      plugins: [windowsResolver],
       entry: ["src/boot.ts", "src/compileCache.ts", "src/serverCompileCache.ts"],
       clean: false,
       deps: {
@@ -160,6 +173,7 @@ export default defineConfig({
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
       define: publicConfigDefine,
+      plugins: [windowsResolver],
       entry: ["src/preload.ts"],
       deps: {
         // Sandboxed preloads cannot resolve imports inside ASAR; bundle Clerk's bridge.
@@ -173,7 +187,7 @@ export default defineConfig({
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
       entry: ["src/preview-pick-preload.ts"],
-      plugins: [pageWorldFunction()],
+      plugins: [windowsResolver, pageWorldFunction()],
       deps: {
         alwaysBundle: (id) => id === "@t3tools/shared/keybindingMatching",
       },
@@ -184,6 +198,7 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
+      plugins: [windowsResolver],
       entry: ["src/preview-pip-preload.ts"],
     },
     {
@@ -193,6 +208,7 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
+      plugins: [windowsResolver],
       entry: ["src/mac-permission-preload.ts"],
     },
   ],

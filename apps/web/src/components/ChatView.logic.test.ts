@@ -54,7 +54,7 @@ import type { Thread } from "../types";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
 import {
-  getAntigravitySendBlockReason,
+  getProviderSendBlockReason,
   resolveComposerProviderSelection,
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -366,7 +366,7 @@ describe("resolveComposerProviderSelection", () => {
 
     expect(selection.selectedProviderEntry?.instanceId).toBe(signedOutEntry.instanceId);
     expect(
-      getAntigravitySendBlockReason(selection.selectedProviderEntry?.snapshot, "gemini-pro"),
+      getProviderSendBlockReason(selection.selectedProviderEntry?.snapshot, "gemini-pro"),
     ).toBe("Sign in to Antigravity in provider settings before sending.");
   });
 
@@ -381,6 +381,64 @@ describe("resolveComposerProviderSelection", () => {
 
     expect(selection.selectedProviderEntry).toBeUndefined();
     expect(selection.unavailableProviderInstanceId).toBe(missingInstanceId);
+  });
+
+  it("never replaces a missing or disabled account with a sibling or the project default", () => {
+    const id = ProviderInstanceId.make("codex-account-fec0def0-1111-4000-8111-111111111111");
+    const sibling = entry("codex", "codex-account-fec0def0-2222-4000-8222-222222222222");
+    const disabled = entry("codex", id, { enabled: false });
+    for (const entries of [
+      [entry("codex"), sibling],
+      [disabled, sibling],
+    ]) {
+      for (const lockedProvider of [null, disabled.driverKind]) {
+        const selection = resolveComposerProviderSelection({
+          entries,
+          candidateInstanceIds: [id, sibling.instanceId],
+          lockedProvider,
+          lockedInstanceId: id,
+        });
+        expect(selection.selectedProviderEntry).toBeUndefined();
+        expect(selection.unavailableProviderInstanceId).toBe(id);
+      }
+    }
+  });
+
+  it("does not substitute a new account when the original CLI instance goes offline", () => {
+    const local = entry("claudeAgent", "claudeAgent", { availability: "unavailable" });
+    const work = entry("claudeAgent", "claudeAgent-account-fec0def0-2222-4000-8222-222222222222");
+    const selection = resolveComposerProviderSelection({
+      entries: [local, work],
+      candidateInstanceIds: [local.instanceId, work.instanceId],
+      lockedProvider: local.driverKind,
+      lockedInstanceId: local.instanceId,
+    });
+    expect(selection.selectedProviderEntry).toBeUndefined();
+    expect(selection.unavailableProviderInstanceId).toBe(local.instanceId);
+  });
+
+  it("keeps an expired account selected but blocks dispatch until it is authenticated again", () => {
+    const expired = entry("codex", "codex-account-fec0def0-2222-4000-8222-222222222222", {
+      auth: { status: "unauthenticated" },
+      modelsRetained: true,
+    });
+    const selection = resolveComposerProviderSelection({
+      entries: [entry("codex"), expired],
+      candidateInstanceIds: [expired.instanceId],
+      lockedProvider: null,
+      lockedInstanceId: null,
+    });
+    expect(selection.selectedProviderEntry).toBe(expired);
+    expect(getProviderSendBlockReason(expired.snapshot, "test")).not.toBeNull();
+    expect(
+      getProviderSendBlockReason(
+        {
+          ...expired.snapshot,
+          auth: { status: "authenticated" },
+        },
+        "test",
+      ),
+    ).toBeNull();
   });
 });
 

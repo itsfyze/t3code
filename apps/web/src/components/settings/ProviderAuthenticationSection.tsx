@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-
+import { isProviderAccount } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -325,7 +325,9 @@ export function ProviderAuthenticationSection({
                 }
               >
                 {signedIn
-                  ? gt`Change account`
+                  ? isProviderAccount(instanceId)
+                    ? gt`Sign in again`
+                    : gt`Change account`
                   : auth?.phase === "failed" || auth?.phase === "cancelled"
                     ? usesCredentials
                       ? gt`Retry connection`
@@ -465,7 +467,11 @@ export function ProviderAuthenticationSection({
                 <Input
                   size="sm"
                   id={`provider-callback-${instanceId}`}
-                  type={provider.driver === "claudeAgent" ? "password" : "url"}
+                  type={
+                    provider.driver === "claudeAgent" || isProviderAccount(instanceId)
+                      ? "password"
+                      : "url"
+                  }
                   autoComplete="off"
                   value={values.callback ?? ""}
                   disabled={disabled}

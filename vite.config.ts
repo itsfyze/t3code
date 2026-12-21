@@ -438,7 +438,7 @@ export default defineConfig({
       // Only the Effect build of Oxlint knows this plugin, so lint runs through `effect-tsgo vp`.
       "effecttsgo" as never,
     ],
-    jsPlugins: ["./oxlint-plugin-t3code/index.ts", "@shadcn/lint"],
+    jsPlugins: ["./oxlint-plugin-t3code/index.ts", "./node_modules/@shadcn/lint/dist/index.js"],
     settings: {
       shadcn: { ui: "~/components/ui" },
     },

@@ -2065,9 +2065,7 @@ export const layer: Layer.Layer<
           (source) =>
             source.providerThreadId === providerThread.id && deliveredAttemptIds.has(source.id),
         );
-        // Without telemetry a handoff's budget includes every accepted native input.
-        const nativeContextEstimate = Effect.gen(function* () {
-          if (!sameNativeThread) return 0;
+        const nativeInputs = Effect.gen(function* () {
           const records = yield* fullTurnRecords;
           const delivered = new Set(
             records.providerTurns.filter(isDeliveredProviderTurn).map((turn) => turn.runAttemptId),
@@ -2084,6 +2082,12 @@ export const layer: Layer.Layer<
               )
               .map((source) => source.runId),
           );
+          return { records, accepted, nativeInputRunIds };
+        });
+        // Without telemetry a handoff's budget includes every accepted native input.
+        const nativeContextEstimate = Effect.gen(function* () {
+          if (!sameNativeThread) return 0;
+          const { records, accepted, nativeInputRunIds } = yield* nativeInputs;
           const legacyInputRunIds = new Set(
             accepted
               .filter((source) => source.nativeThreadId === undefined)
@@ -2150,6 +2154,7 @@ export const layer: Layer.Layer<
         return {
           sameNativeThread,
           handoffUsage,
+          nativeInputs,
           deliveredItemIds,
           coveredItemIds,
           acceptedAttempts,
@@ -2939,6 +2944,33 @@ export const layer: Layer.Layer<
       const handoffContext = resumedHandoffContext ?? handoffContextForThread(loadedProviderThread);
       const { sameNativeThread, handoffUsage, deliveredItemIds, acceptedAttempts, budget } =
         handoffContext;
+      const groqHistory = Effect.gen(function* () {
+        const { nativeInputRunIds, records } = yield* handoffContext.nativeInputs;
+        const rolledBack = new Set(
+          records.runs
+            .filter((record) => record.status === "rolled_back")
+            .map((record) => record.id),
+        );
+        return (yield* projectionStore.getTurnStartHistory(input.threadId)).flatMap((item) => {
+          if (
+            item.runId === run.id ||
+            (item.runId !== null && rolledBack.has(item.runId)) ||
+            (item.type !== "user_message" && item.type !== "assistant_message")
+          )
+            return [];
+          if (
+            !deliveredItemIds.has(item.id) &&
+            !(
+              item.providerThreadId === providerThread.id &&
+              item.runId !== null &&
+              nativeInputRunIds.has(item.runId)
+            )
+          )
+            return [];
+          const message = historicalMessage(item);
+          return message ? [message] : [];
+        });
+      });
       const retryHandoff = resumedRetryHandoff ?? (yield* prepareRetryHandoff(handoffContext));
       // A provider switch hands history over as text only, so files from a request another
       // provider thread never answered (e.g. a voice note that hit a usage limit) ride on this
@@ -3590,6 +3622,7 @@ export const layer: Layer.Layer<
           (acceptedAttempts.length > 0 &&
             sameNativeThread &&
             !acceptedAttempts.some((source) => source.nativeThreadId !== undefined)),
+        ...(session.driver === "groq" ? { chatHistory: yield* groqHistory } : {}),
         readLatestProviderTurnOrdinal: runControls.readLatestProviderTurnOrdinal,
         shouldStartProviderTurn: runControls.shouldStartProviderTurn,
         shouldFinalizeRun: runControls.shouldFinalizeRun,

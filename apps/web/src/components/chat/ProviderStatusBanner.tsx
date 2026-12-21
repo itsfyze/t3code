@@ -102,6 +102,7 @@ export function useProviderStatusBannerDismissed(bannerKey: string | null): bool
 export function hasProviderSetup(status: ServerProvider): boolean {
   return (
     status.driver === "antigravity" ||
+    status.driver === "groq" ||
     status.setup?.canAuthenticate === true ||
     status.setup?.canInstall === true
   );
@@ -138,6 +139,8 @@ export function getProviderStatusMessage(
     );
   }
   if (status.auth.status === "unauthenticated") {
+    if (status.driver === "groq")
+      return resolve(msg("Check this profile’s Groq API key in provider settings."));
     if (hasProviderSetup(status)) {
       return status.driver === "antigravity"
         ? resolve(msg("Open provider setup to sign in with Google."))

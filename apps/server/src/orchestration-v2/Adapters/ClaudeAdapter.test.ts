@@ -4399,7 +4399,10 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "claude-program-" });
-      const link = NodePath.join(root, "claude");
+      const link = NodePath.join(
+        root,
+        (yield* HostProcess.Platform) === "win32" ? "claude.exe" : "claude",
+      );
       const install = (version: string) => {
         const file = NodePath.join(root, version);
         NodeFS.writeFileSync(file, "#!/bin/sh\n", { mode: 0o755 });

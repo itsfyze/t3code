@@ -1,0 +1,98 @@
+name: Account profiles Linux x64
+
+on:
+  push:
+    branches: [custom/accounts]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    if: github.repository == 'itsfyze/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      T3CODE_TELEMETRY_CHANNEL: dev
+      T3CODE_TELEMETRY_ENABLED: "false"
+    steps:
+      - name: Check out the exact public source without vendored gitlinks
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Install desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick xvfb xauth rpm
+          vp install --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          cp .env.example .env
+
+      - name: Package AppImage and DEB
+        run: |
+          vp run dist:desktop:artifact --platform linux --target AppImage --arch x64 --output-dir release
+          dpkg-deb --info release/*.deb
+          test "$(dpkg-deb -f release/*.deb Architecture)" = amd64
+          test "$(dpkg-deb -f release/*.deb Version)" = "$(node -p "require('./apps/desktop/package.json').version")"
+          chmod +x release/*.AppImage
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE"/release/*.AppImage --appimage-extract >/dev/null)
+          file "$RUNNER_TEMP/squashfs-root/t3code" | grep 'x86-64'
+
+      - name: Launch the packaged app and verify an older thread
+        run: xvfb-run -a node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/launch-test" --executable "$RUNNER_TEMP/squashfs-root/t3code"
+
+      - name: Package RPM
+        run: |
+          vp run dist:desktop:artifact --platform linux --target rpm --arch x64 --output-dir rpm-out --skip-build
+          test "$(rpm -qp --queryformat '%{ARCH}' rpm-out/*.rpm)" = x86_64
+          test "$(rpm -qp --queryformat '%{VERSION}' rpm-out/*.rpm)" = "$(node -p "require('./apps/desktop/package.json').version")"
+          mv rpm-out/*.rpm release/
+
+      - name: Checksum release files
+        if: always()
+        run: |
+          cd release
+          shopt -s nullglob
+          files=(*.AppImage *.deb *.rpm)
+          test "${#files[@]}" -gt 0
+          sha256sum "${files[@]}" | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: t3-accounts-linux-x64
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Test account isolation and provider workflows
+        working-directory: apps/server
+        run: |
+          vp test run --maxWorkers=2 \
+            src/provider/{ProviderRegistry,CodexInstallation,antigravityAuthSupport,CodexManagedRuntime,CodexCliAuth}.test.ts \
+            src/provider/Drivers/{ClaudeExecutable,ClaudeMaintenance,CodexDriver,GroqDriver,ProviderAccounts}.test.ts \
+            src/serverSettings.test.ts src/auth/ServerSecretStore.test.ts src/usage/UsageService.test.ts \
+            src/textGeneration/CodexTextGeneration.test.ts \
+            replays/{Claude,Pi,Codex,OpenCode,Recovery}.replay.test.ts

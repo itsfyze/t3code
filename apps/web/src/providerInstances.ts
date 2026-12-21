@@ -3,6 +3,7 @@ import {
   DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
   resolveReportedProviderEnabled,
+  isProviderAccount,
   type ModelSelection,
   type ProjectId,
   type ProviderDriverKind,
@@ -69,6 +70,9 @@ function isProviderInstanceHealthy(entry: ProviderInstanceEntry): boolean {
 
 /** Also true after a check that only failed or ran late: an earlier check's models stay offered. */
 export function isProviderInstancePickerReady(entry: ProviderInstanceEntry): boolean {
+  // A retained catalog is not evidence that this account is still signed in.
+  if (isProviderAccount(entry.instanceId) && entry.snapshot.auth.status !== "authenticated")
+    return false;
   if (isProviderInstanceHealthy(entry)) return true;
   const { subProviders, auth, modelsRetained } = entry.snapshot;
   if (!entry.enabled || !entry.isAvailable || subProviders !== undefined) return false;
@@ -254,10 +258,13 @@ export function resolveSelectableProviderInstanceEntry(
     if (requested && isSelectableProviderInstanceEntry(requested)) {
       return requested;
     }
+    if (isProviderAccount(instanceId)) return undefined;
   }
+  // An isolated account must be picked explicitly, including when another instance disappears.
+  const defaults = entries.filter((entry) => !isProviderAccount(entry.instanceId));
   return (
-    entries.find(isProviderInstanceHealthy) ??
-    entries.find((entry) => isSelectableProviderInstanceEntry(entry) && entry.status !== "error")
+    defaults.find(isProviderInstanceHealthy) ??
+    defaults.find((entry) => isSelectableProviderInstanceEntry(entry) && entry.status !== "error")
   );
 }
 
