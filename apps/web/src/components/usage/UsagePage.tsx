@@ -53,7 +53,7 @@ import { useUsage } from "../../state/usage";
 
 >>>>>>> 4c612c9948 (refactor(web): use shared usage limits refresh in usage page)
 import {
-  ALL_TIME_DAYS,
+  ALL_TIME_SINCE_DAY,
   USAGE_MAX_CHART_PERIODS,
   downsampleDailyTotals,
   enumerateDays,
@@ -223,7 +223,6 @@ export function UsagePage() {
   const hiddenProviders = new Set(showingLimits ? [] : preferences.hiddenProviders);
   const { days: windowDays, window } = windowSelection;
   const isPast24Hours = windowDays === 1;
-  const isAllTime = windowDays === ALL_TIME_DAYS;
   const {
     merged: answeredUsage,
     environments,
@@ -234,6 +233,7 @@ export function UsagePage() {
   } = useUsage(window, selectedEnvironmentIds, hiddenProviders);
   const merged = shown?.merged ?? answeredUsage;
   const shownWindow = shown?.window ?? window;
+  const shownWindowIsAllTime = shownWindow.sinceDay === ALL_TIME_SINCE_DAY;
   // All time requests every retained day; the display range starts at the earliest recorded
   // day instead of the sentinel, and collapses to the last day when nothing was recorded.
   const earliestDataDay = [
@@ -243,7 +243,7 @@ export function UsagePage() {
     (earliest, day) => (earliest === null || day < earliest ? day : earliest),
     null,
   );
-  const shownWindowAllTime = isAllTime
+  const shownWindowAllTime = shownWindowIsAllTime
     ? {
         ...shownWindow,
         sinceDay:
@@ -422,7 +422,7 @@ export function UsagePage() {
     );
 
   const windowLabel =
-    isAllTime && earliestDataDay === null
+    shownWindowIsAllTime && earliestDataDay === null
       ? gt`All time`
       : shownHourly && shownWindow.sinceTime !== undefined && shownWindow.untilTime !== undefined
         ? gt`${{ start: formatDateTimeShort(shownWindow.sinceTime, shownWindow.timeZone, hour12, locale) }} to ${{ end: formatDateTimeShort(shownWindow.untilTime, shownWindow.timeZone, hour12, locale) }}`
@@ -1076,7 +1076,9 @@ function UsageOverview({
                               hour12,
                               locale,
                             )
-                          : formatDayShort(period.day, locale)}
+                          : (period as { endDay?: string }).endDay
+                            ? `${formatDayShort(period.day, locale)} – ${formatDayShort((period as { endDay?: string }).endDay as string, locale)}`
+                            : formatDayShort(period.day, locale)}
                       </td>
                       {activeProviders.map((provider) => (
                         <td
