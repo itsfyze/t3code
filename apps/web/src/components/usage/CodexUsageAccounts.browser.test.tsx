@@ -57,8 +57,10 @@ it("renders separate named Codex accounts with independent windows", async () =>
   );
   await expect.element(screen.getByRole("heading", { name: "Personal" })).toBeVisible();
   await expect.element(screen.getByRole("heading", { name: "Work" })).toBeVisible();
-  await expect.element(screen.getByText(/86%/)).toBeVisible();
-  await expect.element(screen.getByText(/45%/)).toBeVisible();
+  await expect.element(screen.getByText("Session", { exact: true }).first()).toBeVisible();
+  await expect.element(screen.getByText("Monthly", { exact: true }).first()).toBeVisible();
+  await expect.element(screen.getByText(/86%/).first()).toBeVisible();
+  await expect.element(screen.getByText(/45%/).first()).toBeVisible();
   const id = EnvironmentId.make("local");
   const original = presentations.get(id)!;
   const renamed = new Map([
@@ -76,5 +78,5 @@ it("renders separate named Codex accounts with independent windows", async () =>
   ]);
   await screen.rerender(<UsageLimitsPooled presentations={renamed} now={now} />);
   await expect.element(screen.getByRole("heading", { name: "Studio" })).toBeVisible();
-  await expect.element(screen.getByText(/45%/)).toBeVisible();
+  await expect.element(screen.getByText(/45%/).first()).toBeVisible();
 });

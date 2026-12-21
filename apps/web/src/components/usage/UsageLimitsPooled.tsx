@@ -825,11 +825,16 @@ export function UsageLimitsPooled({
     accounts.filter((account) => account.driver !== "codex"),
     now,
   );
+  const codexAccountSections = codexAccounts.map((account) => ({
+    account,
+    pools: collectLimitPools([account], now),
+  }));
+  const allPools = [...codexAccountSections.flatMap((section) => section.pools), ...pools];
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   const unplacedLinks = externalLinks.filter(
-    (link) => !pools.some((pool) => pool.driver === link.driver),
+    (link) => !allPools.some((pool) => pool.driver === link.driver),
   );
   return (
     <div className="flex flex-col gap-8">
@@ -842,39 +847,56 @@ export function UsageLimitsPooled({
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
       ) : null}
-      {codexAccounts.map((account) => (
-        <section
-          key={account.key}
-          id={account.key}
-          className="space-y-2 rounded-lg border border-border px-4 py-3"
-        >
-          <h3 className="flex items-center gap-2 text-sm font-medium">
-            <AccountAvatar account={account} />
-            <AccountName account={account} />
-          </h3>
-          {account.limits.windows.map((window) => (
-            <div
-              key={window.id}
-              className="flex flex-wrap items-center justify-between gap-2 text-sm"
-            >
-              <span>{window.label}</span>
-              <span className="flex gap-3 text-muted-foreground tabular-nums">
-                {Math.round(remainingPercent(window))}%
-                <span>{formatResetsIn(window, now, m, "in")}</span>
-              </span>
-            </div>
-          ))}
-          {account.redeem && account.limits.resetCredits ? (
-            <ResetCredits
-              environmentId={account.redeem.environmentId}
-              input={account.redeem.input}
-              credits={account.limits.resetCredits}
-              now={now}
-            />
-          ) : null}
-        </section>
-      ))}
       <SegmentPopoverContext value={segmentPopover}>
+        {codexAccountSections.map(({ account, pools: accountPools }) => (
+          <section key={account.key} id={account.key} className="flex flex-col gap-3">
+            <div className="flex items-center gap-1">
+              <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <AccountAvatar account={account} />
+                <AccountName account={account} />
+              </h2>
+              {externalLinks
+                .filter((link) => link.driver === account.driver)
+                .filter((_, index) => (accountPools.length > 0 ? index === 0 : true))
+                .map((link) => (
+                  <ExternalUsageInfo key={`${account.key}:${link.url}`} link={link} />
+                ))}
+            </div>
+            {accountPools.flatMap((pool) => {
+              const color = barColor(pool.driver);
+              const windows = displayLimitWindows(pool);
+              return windows.map((window) => {
+                const details =
+                  pool.driver === "cursor"
+                    ? cursorUsageWindowDetails(window.id, pool, m)
+                    : undefined;
+                return (
+                  <PoolWindowCard
+                    key={`${account.key}:${window.kind}:${window.id}`}
+                    pool={window}
+                    color={color}
+                    now={now}
+                    label={details?.label}
+                    description={details?.description}
+                  />
+                );
+              });
+            })}
+            {account.limits.windows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                <T>No usage windows reported for this account.</T>
+              </p>
+            ) : null}
+            {account.redeem && account.limits.resetCredits ? (
+              <ResetCredits
+                environmentId={account.redeem.environmentId}
+                input={account.redeem.input}
+                credits={account.limits.resetCredits}
+                now={now}
+              />
+            ) : null}
+          </section>
+        ))}
         {pools.map((pool) => (
           <Fragment key={pool.driver}>
             <PoolSection
@@ -892,7 +914,7 @@ export function UsageLimitsPooled({
               handle={segmentPopover}
               actions={segmentPopoverActions}
               payload={payload}
-              pools={pools}
+              pools={allPools}
               now={now}
             />
           ) : null

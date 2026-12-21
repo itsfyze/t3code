@@ -416,8 +416,7 @@ export function UsageLimitsSection({
     [...presentations].flatMap(([id, presentation]) => {
       if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(id)) return [];
       const config = presentation.serverConfig;
-      if ((hiddenDrivers.size === 0 && !accountKey) || config === null)
-        return [[id, presentation] as const];
+      if (hiddenDrivers.size === 0 || config === null) return [[id, presentation] as const];
       return [
         [
           id,
@@ -425,25 +424,26 @@ export function UsageLimitsSection({
             ...presentation,
             serverConfig: {
               ...config,
-              providers: config.providers.filter(
-                (provider) =>
-                  isVisible(provider.driver) &&
-                  (!accountKey || `${id}:${provider.instanceId}` === accountKey),
-              ),
-              usageLimitSources: accountKey
-                ? []
-                : config.usageLimitSources?.flatMap((source) => {
-                    const accounts = source.accounts.filter((account) => isVisible(account.driver));
-                    return accounts.length === 0 && source.accounts.length > 0
-                      ? []
-                      : [{ ...source, accounts }];
-                  }),
+              providers: config.providers.filter((provider) => isVisible(provider.driver)),
+              usageLimitSources: config.usageLimitSources?.flatMap((source) => {
+                const accounts = source.accounts.filter((account) => isVisible(account.driver));
+                return accounts.length === 0 && source.accounts.length > 0
+                  ? []
+                  : [{ ...source, accounts }];
+              }),
             },
           },
         ] as const,
       ];
     }),
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the selected account card into view when deep-linked from the sidebar
+  useLayoutEffect(() => {
+    if (!accountKey) return;
+    const element = document.getElementById(accountKey);
+    if (!element) return;
+    element.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [accountKey]);
   return (
     <UsageLimitsPooled
       presentations={selected}

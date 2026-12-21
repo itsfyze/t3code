@@ -190,17 +190,6 @@ function UsageModelDialogHost({
 export function UsagePage() {
   const { account, limits } = useSearch({ from: "/_chat/usage" });
   const navigate = useNavigate();
-  const accountPresentations = useAtomValue(
-    environmentPresentations.presentationsWithProvidersAtom,
-  );
-  const accountOptions = [...accountPresentations].flatMap(([environmentId, presentation]) =>
-    (presentation.serverConfig?.providers ?? [])
-      .filter((provider) => provider.driver === "codex" && provider.auth.status === "authenticated")
-      .map((provider) => ({
-        key: `${environmentId}:${provider.instanceId}`,
-        name: provider.displayName ?? String(provider.instanceId),
-      })),
-  );
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
@@ -242,7 +231,7 @@ export function UsagePage() {
     shown,
     isPartial,
     refresh,
-  } = useUsage(window, selectedEnvironmentIds, hiddenProviders, account);
+  } = useUsage(window, selectedEnvironmentIds, hiddenProviders, undefined);
   const merged = shown?.merged ?? answeredUsage;
   const shownWindow = shown?.window ?? window;
   const shownWindowIsAllTime = shownWindow.sinceDay === ALL_TIME_SINCE_DAY;
@@ -431,39 +420,6 @@ export function UsagePage() {
             onChange={(next) => updatePreferences({ hiddenProviders: next })}
           />
         </WorkspaceBreadcrumbItem>
-        {accountOptions.length > 0 ? (
-          <WorkspaceBreadcrumbItem>
-            <Select
-              value={account ?? ""}
-              onValueChange={(value) =>
-                void navigate({
-                  to: "/usage",
-                  search: {
-                    ...(value ? { account: value } : {}),
-                    ...(showingLimits ? { limits: true } : {}),
-                  },
-                })
-              }
-            >
-              <SelectTrigger size="sm" aria-label={gt`Codex account`}>
-                <SelectValue>
-                  {accountOptions.find((option) => option.key === account)?.name ??
-                    gt`All accounts`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                <SelectItem value="">
-                  <T>All accounts</T>
-                </SelectItem>
-                {accountOptions.map((option) => (
-                  <SelectItem key={option.key} value={option.key}>
-                    {option.name}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </WorkspaceBreadcrumbItem>
-        ) : null}
       </WorkspaceBreadcrumb>
       {!showingLimits ? (
         <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
