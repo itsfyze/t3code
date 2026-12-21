@@ -2937,7 +2937,7 @@ describe("UsageService", () => {
             [ProviderInstanceId.make("pi")]: {
               driver: ProviderDriverKind.make("pi"),
               enabled: true,
-              config: { launchArgs: `--session-dir ${piSessionDir} --no-mcp` },
+              config: { launchArgs: `--session-dir "${piSessionDir}" --no-mcp` },
             },
             [ProviderInstanceId.make("cursor")]: {
               driver: ProviderDriverKind.make("cursor"),
@@ -2982,7 +2982,8 @@ describe("UsageService", () => {
           assert.notInclude(persistedText, cursorSecret);
           assert.notInclude(persistedText, mcpSecret);
           assert.notInclude(persistedText, "--no-mcp");
-          assert.include(persistedText, piSessionDir);
+          // The JSON cache stores each key as a JSON-encoded tuple, so Windows separators are escaped twice.
+          assert.include(persistedText, JSON.stringify(JSON.stringify(piSessionDir)).slice(1, -1));
           assert.include(persistedText, "sha256:");
 
           // Restart serves provisional directly from usage-summary-cache-v1.json with refreshing: true.

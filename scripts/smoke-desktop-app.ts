@@ -43,7 +43,6 @@ const waitForDevToolsEndpoint = (child: NodeChildProcess.ChildProcess) =>
   new Promise<string>((resolve, reject) => {
     let output = "";
     const onData = (chunk: Buffer) => {
-      process.stderr.write(chunk);
       output += chunk.toString();
       const match = /DevTools listening on (ws:\/\/\S+)/.exec(output);
       if (match?.[1]) {
@@ -132,8 +131,7 @@ try {
       NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
       const serverLog = NodePath.join(logs, "server-child.log");
       if (NodeFS.existsSync(serverLog)) {
-        console.error("\nLast backend output (server-child.log):");
-        console.error(NodeFS.readFileSync(serverLog, "utf8").split("\n").slice(-20).join("\n"));
+        console.error("Backend logs saved locally in the smoke test artifacts directory.");
       }
     }
   } catch (artifactError) {
@@ -149,5 +147,7 @@ try {
     await Promise.race([exited, NodeTimersPromises.setTimeout(10_000, undefined, { ref: false })]);
     child.kill("SIGKILL");
   }
+  // On Windows the crash reporter can inherit Electron's stderr pipe and outlive its parent.
+  child?.stderr?.destroy();
   NodeFS.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
 }
