@@ -63,6 +63,7 @@ jobs:
           node scripts/update-release-package-versions.ts "$version"
 
       - name: Build Windows x64 NSIS
+        shell: bash
         run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "$version" --verbose
 
       - name: Upload Windows artifact
