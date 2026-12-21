@@ -319,6 +319,38 @@ function ensureSecretProviderWritesAllowed(
   return Effect.void;
 }
 
+/** New secondary Codex instances use CLI sign-in. Existing managed instances retain their saved sessions. */
+function ensureCodexAccountWritesAllowed(
+  current: ServerSettings,
+  next: ServerSettings,
+  settingsPath: string,
+): Effect.Effect<ServerSettings, ServerSettingsError> {
+  for (const [id, entry] of Object.entries(next.providerInstances)) {
+    if (
+      id === "codex" ||
+      entry?.driver !== "codex" ||
+      !Predicate.isObject(entry.config) ||
+      entry.config.setupMode !== "managed"
+    )
+      continue;
+    const previous = current.providerInstances[ProviderInstanceId.make(id)];
+    if (
+      previous?.driver === "codex" &&
+      Predicate.isObject(previous.config) &&
+      previous.config.setupMode === "managed"
+    )
+      continue;
+    return Effect.fail(
+      new ServerSettingsError({
+        settingsPath,
+        operation: "write-file",
+        cause: new Error("Add this Codex account using the Codex CLI sign-in flow."),
+      }),
+    );
+  }
+  return Effect.succeed(next);
+}
+
 function ensureProviderInstanceMutationAllowed(
   settings: ServerSettings,
   mutation: ProviderInstanceMutation,
@@ -451,7 +483,12 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     getSettings,
     updateSettings: (patch, guard) =>
       updateTestSettings(
-        (currentSettings) => Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+        (currentSettings) =>
+          ensureCodexAccountWritesAllowed(
+            currentSettings,
+            applyServerSettingsPatch(currentSettings, patch),
+            "test settings",
+          ),
         guard,
       ),
     updateProviderInstance: (mutation, patch = {}) =>
@@ -459,7 +496,11 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
         Effect.gen(function* () {
           yield* ensureProviderInstanceMutationAllowed(currentSettings, mutation, "test settings");
           const patched = applyServerSettingsPatch(currentSettings, patch);
-          return applyProviderInstanceMutation(patched, mutation);
+          return yield* ensureCodexAccountWritesAllowed(
+            currentSettings,
+            applyProviderInstanceMutation(patched, mutation),
+            "test settings",
+          );
         }),
       ),
     updateProjectMcpServer: (projectId, name, server) =>
@@ -1601,6 +1642,7 @@ const make = Effect.gen(function* () {
             managedBy: managedPolicy?.organization,
           });
         }
+        yield* ensureCodexAccountWritesAllowed(current, vettedProviders.settings, settingsPath);
         // After vetting, which can keep stored variables a policy hides from clients.
         const persisted = yield* persistSettingsSecrets(
           current,

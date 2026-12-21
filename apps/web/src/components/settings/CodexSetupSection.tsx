@@ -2,8 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { AuthProvidersManageScope } from "@t3tools/contracts";
-import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
+import { usePreparedConnection } from "../../state/session";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -35,7 +34,6 @@ import { ChatGptAccountPicker } from "./ChatGptAccountPicker";
 import { Input } from "../ui/input";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SettingsRow } from "./settingsLayout";
-import { AddCodexAccountDialog } from "./AddCodexAccountDialog";
 import {
   isLocalConnection,
   prefersClientCallback,
@@ -47,8 +45,6 @@ import {
   settleProviderInstall,
 } from "./CodexSetupSection.logic";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-
-const noop = () => undefined;
 
 interface CodexSetupSectionProps {
   readonly environmentId: EnvironmentId;
@@ -77,43 +73,6 @@ export function CodexSetupSection(props: CodexSetupSectionProps) {
       />
     );
   return content;
-}
-
-export function AddManagedCodexAccountDialog({
-  environmentId,
-  onClose,
-  onAccountCreated,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly onClose: () => void;
-  readonly onAccountCreated?:
-    | ((instanceId: ProviderInstanceId, displayName: string) => void)
-    | undefined;
-}) {
-  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  return (
-    <AddCodexAccountDialog
-      environmentId={environmentId}
-      onClose={onClose}
-      onAccountCreated={onAccountCreated}
-      renderSetup={(instanceId, provider) => (
-        <ManagedCodexSetup
-          key={instanceId}
-          environmentId={environmentId}
-          instanceId={instanceId}
-          provider={provider}
-          mode="managed"
-          enabled
-          readOnly={!canManageProviders}
-          autoStart
-          onAutoStartConsumed={noop}
-          onModeChange={noop}
-          onSignInCancelled={onClose}
-          allowExistingCli={false}
-        />
-      )}
-    />
-  );
 }
 
 function ManagedCodexSetup({
