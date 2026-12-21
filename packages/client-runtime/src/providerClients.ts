@@ -1,6 +1,7 @@
 import {
   AntigravitySettings,
   ClaudeSettings,
+  GroqSettings,
   CodexSettings,
   isProviderDriverKind,
   ProviderDriverKind,
@@ -61,6 +62,20 @@ export const providerClients = makeProviderClientRegistry([
     modelFamilies: ["Claude "],
     acpRegistryAgentIds: ["claude-acp"],
     settingsSchema: ClaudeSettings,
+  },
+  {
+    driverKind: ProviderDriverKind.make("groq"),
+    hasDefaultInstance: false,
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- Provider brand.
+    label: "Groq",
+    settingsSchema: GroqSettings,
+    icon: {
+      viewBox: "0 0 24 24",
+      fill: { light: "#CE4121", dark: "#FF8263" },
+      paths: [
+        { d: "M12 2a10 10 0 1 0 10 10v-1H12v3h6.7A7 7 0 1 1 17 7l2.1-2.1A10 10 0 0 0 12 2Z" },
+      ],
+    },
   },
   cursorClient,
   fxClient,

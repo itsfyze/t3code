@@ -20,6 +20,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   defaultInstanceIdForDriver,
+  isProviderAccount,
   type EnvironmentId,
   type AcpRegistryUrlAuthAction,
   PROVIDER_DISPLAY_NAMES,
@@ -42,8 +43,8 @@ import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
 import { PlusIcon } from "lucide-react";
 import { useContext, useRef, useState, type ReactNode } from "react";
-import { msg, plural, T, useGT, useMessages, Var } from "gt-react";
-import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
+import { getMessages, msg, plural, T, useGT, useMessages, Var } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
@@ -96,9 +97,11 @@ import {
   EmptyTitle,
 } from "../ui/empty";
 import { ScrollArea } from "../ui/scroll-area";
+import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
+import { accountNameTaken } from "./AddProviderInstanceDialog.logic";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
@@ -154,7 +157,7 @@ async function confirmProviderInstanceRemoval(
   question: string,
   consequence = "",
 ): Promise<boolean> {
-  const message = `${question}\n${resolveNow(msg("Its saved settings, including any custom binary path, will be removed."))}${consequence}`;
+  const message = `${question}\n${(await getMessages())(msg("Its saved settings, including any custom binary path, will be removed."))}${consequence}`;
   const confirmed = await settlePromise(() =>
     ensureLocalApi().dialogs.confirm(message, { variant: "destructive" }),
   );
@@ -385,6 +388,7 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
     if (
       !target.scoped &&
       (searchTargetId === searchableSetting("provider-health-check-interval").id ||
+        searchTargetId === searchableSetting("provider-auto-update").id ||
         searchTargetId === searchableSetting("usage-providers").id) &&
       !selectedEnvironmentCanRenderSettings &&
       searchableEnvironmentId !== undefined
@@ -576,6 +580,7 @@ export function EnvironmentProviderSettings({
   readonly projectIds?: readonly ProjectId[];
   readonly readOnly?: boolean;
 }) {
+  const resolveNow = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const registry = useContext(RegistryContext);
@@ -585,6 +590,7 @@ export function EnvironmentProviderSettings({
   const canAddProvider =
     !readOnly && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const updateModelPreferences = useUpdateEnvironmentModelPreferences(environmentId);
@@ -601,6 +607,10 @@ export function EnvironmentProviderSettings({
   });
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider, {
     reportFailure: false,
+  });
+  const logout = useAtomCommand(serverEnvironment.logoutProviderAuth, {
+    reportFailure: false,
+    reportDefect: false,
   });
   const uninstallAcpRegistryManagedBinary = useAtomCommand(
     serverEnvironment.uninstallAcpRegistryManagedBinary,
@@ -832,6 +842,33 @@ export function EnvironmentProviderSettings({
       typeof buildProviderInstanceUpdatePatch
     >[0]["textGenerationModelSelection"],
   ) => {
+    if (
+      (isProviderAccount(instanceId) || next.driver === "groq") &&
+      registry.get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+        .providerAccounts !== true
+    ) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not update provider instance`,
+        description: gt`This environment does not support this setting. Update T3 Code on it.`,
+      });
+      return false;
+    }
+    if (
+      isProviderAccount(instanceId) &&
+      settings.providerInstances[instanceId]?.displayName !== next.displayName &&
+      (!next.displayName?.trim() ||
+        accountNameTaken(
+          settings.providerInstances,
+          next.driver,
+          next.displayName,
+          providerClients.get(next.driver)?.label ?? next.driver,
+          instanceId,
+        ))
+    ) {
+      toastManager.add({ type: "error", title: gt`Choose a different name for this account.` });
+      return false;
+    }
     const { providerInstances: _providerInstances, ...patch } = buildProviderInstanceUpdatePatch({
       settings,
       instanceId,
@@ -848,7 +885,7 @@ export function EnvironmentProviderSettings({
         type: "error",
         title: gt`Could not update provider instance`,
         description:
-          error instanceof Error
+          !isProviderAccount(instanceId) && next.driver !== "groq" && error instanceof Error
             ? (thrownErrorMessage(error, resolveNow) ?? error.message)
             : gt`The settings update failed.`,
       });
@@ -894,10 +931,37 @@ export function EnvironmentProviderSettings({
 
   const deleteInstance = useStableCallback(
     async (instanceId: ProviderInstanceId, instance: ProviderInstanceConfig) => {
+      if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
+      const isAccount = isProviderAccount(instanceId);
+      const nativeAccount =
+        isAccount && (instance.driver === "codex" || instance.driver === "claudeAgent");
       const confirmed = await confirmProviderInstanceRemoval(
-        gt`Remove the ${{ provider: providerInstanceName(instance) }} provider instance?`,
+        isAccount
+          ? gt`Remove ${{ account: providerInstanceName(instance) }}? Conversations and usage history will be kept.`
+          : gt`Remove the ${{ provider: providerInstanceName(instance) }} provider instance?`,
+        nativeAccount ? gt` Sign-out stops running threads for this account.` : "",
       );
       if (!confirmed) return;
+      if (nativeAccount) {
+        const provider = registry
+          .get(serverEnvironment.providersValueAtom(environmentId))
+          ?.find((item) => item.instanceId === instanceId);
+        const supported =
+          registry.get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+            .providerAccounts === true;
+        if (provider?.auth.status !== "unauthenticated") {
+          const result =
+            supported && provider?.driver === instance.driver
+              ? await logout({ environmentId, input: { instanceId } })
+              : null;
+          if (!result || result._tag === "Failure" || result.value.phase === "failed") {
+            const proceed = await confirmProviderInstanceRemoval(
+              gt`Sign-out could not be verified. Remove ${{ account: providerInstanceName(instance) }} from T3 Code anyway? Its CLI credentials may remain on ${{ environment: environmentLabel }}.`,
+            );
+            if (!proceed) return;
+          }
+        }
+      }
       const updateResult = await persistProviderInstance({
         operation: "remove",
         instanceId,
@@ -1178,6 +1242,21 @@ export function EnvironmentProviderSettings({
       ) : null}
 
       <SettingsSection title={gt`Advanced`}>
+        <SettingsRow
+          {...searchableSetting("provider-auto-update")}
+          settingKeys={["autoUpdateProviders"]}
+          description={gt`Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.`}
+          control={
+            <Switch
+              checked={settings.autoUpdateProviders}
+              disabled={readOnly || !canManageProviders}
+              onCheckedChange={(checked) =>
+                updateSettings({ autoUpdateProviders: Boolean(checked) })
+              }
+              aria-label={gt`Automatically update provider CLIs`}
+            />
+          }
+        />
         <SettingsRow
           id={searchableSetting("provider-health-check-interval").id}
           title={

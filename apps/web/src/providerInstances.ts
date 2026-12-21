@@ -2,7 +2,8 @@ import { pipe } from "effect/Function";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
-  resolveProjectProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
+  isProviderAccount,
   type ModelSelection,
   type ProjectId,
   type ProviderDriverKind,
@@ -15,10 +16,11 @@ import {
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
+  resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 
-export { normalizeProviderAccentColor, shouldShowInstanceBadge };
+export { normalizeProviderAccentColor, resolveProviderInstanceInitials, shouldShowInstanceBadge };
 
 /** Placeholder for untargetable drafts. Never persist or dispatch it; disable send until replaced. */
 export const NO_PROVIDER_MODEL_SELECTION: ModelSelection = {
@@ -68,6 +70,9 @@ function isProviderInstanceHealthy(entry: ProviderInstanceEntry): boolean {
 
 /** Also true after a check that only failed or ran late: an earlier check's models stay offered. */
 export function isProviderInstancePickerReady(entry: ProviderInstanceEntry): boolean {
+  // A retained catalog is not evidence that this account is still signed in.
+  if (isProviderAccount(entry.instanceId) && entry.snapshot.auth.status !== "authenticated")
+    return false;
   if (isProviderInstanceHealthy(entry)) return true;
   const { subProviders, auth, modelsRetained } = entry.snapshot;
   if (!entry.enabled || !entry.isAvailable || subProviders !== undefined) return false;
@@ -150,7 +155,7 @@ export function applyProviderInstanceSettings(
   projectId: ProjectId | null,
 ): ReadonlyArray<ProviderInstanceEntry> {
   return entries.map((entry) => {
-    const enabled = resolveProjectProviderInstanceEnabled(settings, projectId, entry.instanceId);
+    const enabled = resolveReportedProviderEnabled(settings, projectId, entry.snapshot);
     return applyProviderInstanceBranding(
       enabled === entry.enabled ? entry : { ...entry, enabled },
       settings,
@@ -253,10 +258,13 @@ export function resolveSelectableProviderInstanceEntry(
     if (requested && isSelectableProviderInstanceEntry(requested)) {
       return requested;
     }
+    if (isProviderAccount(instanceId)) return undefined;
   }
+  // An isolated account must be picked explicitly, including when another instance disappears.
+  const defaults = entries.filter((entry) => !isProviderAccount(entry.instanceId));
   return (
-    entries.find(isProviderInstanceHealthy) ??
-    entries.find((entry) => isSelectableProviderInstanceEntry(entry) && entry.status !== "error")
+    defaults.find(isProviderInstanceHealthy) ??
+    defaults.find((entry) => isSelectableProviderInstanceEntry(entry) && entry.status !== "error")
   );
 }
 

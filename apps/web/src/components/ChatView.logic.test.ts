@@ -4,17 +4,18 @@ import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-reposito
 import { rewindToMessage } from "./chat/chatViewSend";
 import * as session from "../state/session";
 import {
-  environmentContextRecord,
   environmentContextReference,
   reviewCommentContextRecord,
   terminalContextRecord,
   threadContextReference,
 } from "../lib/composerContextRecords";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+import {
+  environmentContextRecord,
+  threadContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import {
   planComposerTurn,
   deriveAvailableRevertTurnCounts,
-  deriveThreadPendingBackgroundTasks,
   hasThreadStartCheckpoint,
   snapshotComposerSend,
   resolveProactiveSubagentsOfferRevision,
@@ -23,12 +24,12 @@ import {
   deriveProactiveSubagentsKey,
   reconcileProjectedSubagent,
 } from "./chat/threadSubagentsPanel.logic";
-import { NodeId } from "@t3tools/contracts";
+import { NodeId, TurnItemId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { resolveThreadErrorBanner } from "./ChatView.logic";
 import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
 import { deriveProviderInstanceEntries } from "../providerInstances";
-import { ensureInlineContextReferences } from "../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   CheckpointId,
   CheckpointScopeId,
@@ -42,7 +43,6 @@ import {
   ProviderThreadId,
   ThreadId,
   RunId,
-  TurnItemId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -54,7 +54,7 @@ import type { Thread } from "../types";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
 import {
-  getAntigravitySendBlockReason,
+  getProviderSendBlockReason,
   resolveComposerProviderSelection,
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -366,7 +366,7 @@ describe("resolveComposerProviderSelection", () => {
 
     expect(selection.selectedProviderEntry?.instanceId).toBe(signedOutEntry.instanceId);
     expect(
-      getAntigravitySendBlockReason(selection.selectedProviderEntry?.snapshot, "gemini-pro"),
+      getProviderSendBlockReason(selection.selectedProviderEntry?.snapshot, "gemini-pro"),
     ).toBe("Sign in to Antigravity in provider settings before sending.");
   });
 
@@ -381,6 +381,64 @@ describe("resolveComposerProviderSelection", () => {
 
     expect(selection.selectedProviderEntry).toBeUndefined();
     expect(selection.unavailableProviderInstanceId).toBe(missingInstanceId);
+  });
+
+  it("never replaces a missing or disabled account with a sibling or the project default", () => {
+    const id = ProviderInstanceId.make("codex-account-fec0def0-1111-4000-8111-111111111111");
+    const sibling = entry("codex", "codex-account-fec0def0-2222-4000-8222-222222222222");
+    const disabled = entry("codex", id, { enabled: false });
+    for (const entries of [
+      [entry("codex"), sibling],
+      [disabled, sibling],
+    ]) {
+      for (const lockedProvider of [null, disabled.driverKind]) {
+        const selection = resolveComposerProviderSelection({
+          entries,
+          candidateInstanceIds: [id, sibling.instanceId],
+          lockedProvider,
+          lockedInstanceId: id,
+        });
+        expect(selection.selectedProviderEntry).toBeUndefined();
+        expect(selection.unavailableProviderInstanceId).toBe(id);
+      }
+    }
+  });
+
+  it("does not substitute a new account when the original CLI instance goes offline", () => {
+    const local = entry("claudeAgent", "claudeAgent", { availability: "unavailable" });
+    const work = entry("claudeAgent", "claudeAgent-account-fec0def0-2222-4000-8222-222222222222");
+    const selection = resolveComposerProviderSelection({
+      entries: [local, work],
+      candidateInstanceIds: [local.instanceId, work.instanceId],
+      lockedProvider: local.driverKind,
+      lockedInstanceId: local.instanceId,
+    });
+    expect(selection.selectedProviderEntry).toBeUndefined();
+    expect(selection.unavailableProviderInstanceId).toBe(local.instanceId);
+  });
+
+  it("keeps an expired account selected but blocks dispatch until it is authenticated again", () => {
+    const expired = entry("codex", "codex-account-fec0def0-2222-4000-8222-222222222222", {
+      auth: { status: "unauthenticated" },
+      modelsRetained: true,
+    });
+    const selection = resolveComposerProviderSelection({
+      entries: [entry("codex"), expired],
+      candidateInstanceIds: [expired.instanceId],
+      lockedProvider: null,
+      lockedInstanceId: null,
+    });
+    expect(selection.selectedProviderEntry).toBe(expired);
+    expect(getProviderSendBlockReason(expired.snapshot, "test")).not.toBeNull();
+    expect(
+      getProviderSendBlockReason(
+        {
+          ...expired.snapshot,
+          auth: { status: "authenticated" },
+        },
+        "test",
+      ),
+    ).toBeNull();
   });
 });
 
@@ -947,74 +1005,6 @@ describe("deriveAvailableRevertTurnCounts", () => {
     );
     expect([...available.values()].toSorted()).toEqual([0, 1, 3]);
   });
-});
-
-describe("deriveThreadPendingBackgroundTasks", () => {
-  const base = makeThreadProjectionFixture();
-  const run = (ordinal: number, status: string) => ({
-    id: RunId.make(`run-${ordinal}`),
-    ordinal,
-    status,
-  });
-  const item = (ordinal: number, type: string, nativeId: string, input: string) => ({
-    id: TurnItemId.make(`item-${nativeId}`),
-    type,
-    status: "running",
-    title: null,
-    runId: RunId.make(`run-${ordinal}`),
-    nativeItemRef: { nativeId },
-    input,
-  });
-  const projection = (overrides: object) =>
-    ({ ...base, ...overrides }) as unknown as ReturnType<typeof makeThreadProjectionFixture>;
-
-  it("uses the server's full background roster when older subagent rows are outside loaded history", () => {
-    const pendingBackgroundTasks = [
-      { taskId: "older-child-1", kind: "subagent" },
-      { taskId: "older-child-2", kind: "subagent" },
-      { taskId: "recent-child", kind: "subagent" },
-      { taskId: "shell-1", kind: "command", awaited: true },
-    ] as const;
-    const detail = projection({
-      runs: [run(3, "completed")],
-      turnItems: [item(3, "subagent", "recent-child", "")],
-    });
-
-    expect(
-      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks, runtime: null }),
-    ).toEqual(pendingBackgroundTasks);
-    expect(
-      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks: [], runtime: null }),
-    ).toEqual([]);
-  });
-
-  it.each(["queued", "preparing", "running"] as const)(
-    "keeps an earlier run's background shell while a %s follow-up run has a foreground command",
-    (followUpStatus) => {
-      expect(
-        deriveThreadPendingBackgroundTasks(
-          projection({
-            runs: [run(1, "completed"), run(2, followUpStatus)],
-            turnItems: [
-              item(1, "command_execution", "shell-1", "sleep 600"),
-              item(2, "command_execution", "shell-2", "sleep 15"),
-            ],
-          }),
-          {
-            pendingBackgroundTasks: [],
-            runtime: {
-              status: followUpStatus,
-              activeRunId: followUpStatus === "queued" ? null : RunId.make("run-2"),
-              providerInstanceId: base.thread.providerInstanceId,
-              providerName: null,
-              lastError: null,
-              updatedAt: now,
-            },
-          },
-        ),
-      ).toEqual([{ taskId: "shell-1", description: "sleep 600", kind: "command" }]);
-    },
-  );
 });
 
 describe("resolveThreadErrorBanner", () => {

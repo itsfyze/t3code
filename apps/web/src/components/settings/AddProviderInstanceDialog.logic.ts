@@ -1,4 +1,24 @@
 import { msg } from "gt-react";
+import type { ProviderInstanceConfig } from "@t3tools/contracts";
+
+export function accountNameTaken(
+  instances: Readonly<Record<string, ProviderInstanceConfig>>,
+  driver: string,
+  name: string,
+  driverLabel: string,
+  exceptId?: string,
+): boolean {
+  const normalized = name.trim().toLowerCase();
+  return (
+    normalized === driverLabel.toLowerCase() ||
+    Object.entries(instances).some(
+      ([id, instance]) =>
+        id !== exceptId &&
+        instance.driver === driver &&
+        instance.displayName?.trim().toLowerCase() === normalized,
+    )
+  );
+}
 
 export type WizardNavigation =
   | { readonly kind: "navigate"; readonly step: number }

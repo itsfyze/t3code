@@ -179,7 +179,7 @@ export function sidebarAccounts(presentations: LimitPresentations): readonly Sid
   });
 }
 
-export const USAGE_STALE_AFTER_MS = 10 * 60_000;
+const USAGE_STALE_AFTER_MS = 10 * 60_000;
 
 export function isStaleUsage(checkedAt: string, connected: boolean, now: number) {
   const checked = Date.parse(checkedAt);

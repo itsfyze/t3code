@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { makeCodexCliAuth } from "./CodexCliAuth.ts";
 
@@ -31,26 +32,27 @@ const makeHarness = Effect.fn("CodexCliAuth.test.makeHarness")(function* (
   const path = yield* Path.Path;
   const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-codex-login-" });
   const log = path.join(dir, "requests.jsonl");
-  const binaryPath = path.join(dir, "codex");
   const peer = path.join(import.meta.dirname, "testFixtures", "codexLoginMockPeer.mjs");
-  yield* fileSystem.writeFileString(
-    binaryPath,
-    `#!/bin/sh\nexec "${process.execPath}" "${peer}" "$@"\n`,
+  // Keep real stdio, cancellation and exit handling on Windows as well as POSIX.
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const fixture = ChildProcessSpawner.make((command) =>
+    ChildProcess.isStandardCommand(command) && !options.missingBinary
+      ? spawner.spawn(ChildProcess.make(process.execPath, [peer, ...command.args], command.options))
+      : spawner.spawn(command),
   );
-  yield* fileSystem.chmod(binaryPath, 0o755);
   let changed = 0;
   const controller = yield* makeCodexCliAuth({
     instanceId,
     credentialKey: "codex:test",
     launch: {
-      binaryPath: options.missingBinary ? path.join(dir, "missing-codex") : binaryPath,
+      binaryPath: options.missingBinary ? path.join(dir, "missing-codex") : process.execPath,
       homePath: dir,
       environment: { T3_CODEX_LOGIN_LOG: log, T3_CODEX_LOGIN_SCENARIO: scenario },
     },
     onChanged: Effect.sync(() => {
       changed += 1;
     }),
-  });
+  }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fixture));
   const phase = (phase: ProviderAuthState["phase"]) =>
     controller.subscribe("owner").pipe(
       Stream.filter((state) => state.phase === phase),

@@ -26,9 +26,7 @@ function UsageRow({
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const { remaining, window, resetting, pace } = reading;
   const displayed = remaining === null ? null : usageLimitDisplayPercent(remaining, showUsed);
-  const [ref, mark] = usePaceMark(
-    pace === null ? null : usageLimitDisplayPercent(pace, showUsed),
-  );
+  const [ref, mark] = usePaceMark(pace === null ? null : usageLimitDisplayPercent(pace, showUsed));
   const countdown = resetting
     ? gt`Awaiting update`
     : window

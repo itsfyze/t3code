@@ -27,7 +27,11 @@ import {
   formatUsd,
   makeWindow,
 } from "@t3tools/shared/usageFormat";
-import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
+import {
+  formatUsageContractMismatch,
+  formatCacheSavings,
+  usageSourceMessages,
+} from "@t3tools/shared/usageFormatCopy";
 import {
   msg,
   T,
@@ -197,7 +201,10 @@ function UsageScreen(props: {
 
   const isAllTimeWindow = window.sinceDay === ALL_TIME_SINCE_DAY;
   const earliestDataDay = isAllTimeWindow
-    ? [...merged.daily.map((entry) => entry.day), ...merged.hourly.map((entry) => entry.day)].reduce<string | null>(
+    ? [
+        ...merged.daily.map((entry) => entry.day),
+        ...merged.hourly.map((entry) => entry.day),
+      ].reduce<string | null>(
         (earliest, day) => (earliest === null || day < earliest ? day : earliest),
         null,
       )
@@ -264,7 +271,7 @@ function UsageScreen(props: {
     days: chartDays,
     daily: chartTotals,
     metric,
-    sinceDay: window.sinceDay,
+    sinceDay,
     untilDay: window.untilDay,
     isPast24Hours,
     timeZone: window.timeZone,
@@ -333,10 +340,7 @@ function UsageScreen(props: {
             ) : undefined
           }
         >
-          <View
-            className={showingLimits ? "w-full gap-1 self-center" : "w-full gap-4 self-center"}
-            style={{ maxWidth: MAX_CONTENT_WIDTH }}
-          >
+          <View className="w-full gap-4 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
             {wide ? (
               <View className="flex-row items-center gap-3">
                 {showingLimits ? (
@@ -755,6 +759,7 @@ function TotalsSection(props: {
 }) {
   const { merged } = props;
   const gt = useGT();
+  const m = useMessages();
   const locale = useFormattingLocale();
   const activePeriods = (props.isPast24Hours ? merged.hourly : merged.daily).filter(
     (period) => period.totalTokens > 0,
@@ -780,9 +785,9 @@ function TotalsSection(props: {
         <MetricCell
           columns={props.columns}
           label={gt`Cache savings`}
-          value={formatUsd(merged.costQuality.cacheSavingsUsd, locale)}
+          value={formatCacheSavings(merged.costQuality, m, locale)}
           detail={
-            merged.costUsd > 0
+            merged.costQuality.cacheSavingsStatus === "complete" && merged.costUsd > 0
               ? gt`${{
                   ratio: new Intl.NumberFormat(locale, {
                     minimumFractionDigits: 1,

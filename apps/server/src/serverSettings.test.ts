@@ -16,6 +16,7 @@ import {
   type SettingsSecretValue,
   type SimlockDeviceHostConfig,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { createModelSelection } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -112,6 +113,37 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect("persists and revokes one Codex tool approval without losing another", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const approval = {
+        projectId: ProjectId.make("project-first"),
+        instanceId: ProviderInstanceId.make("codex"),
+        server: "t3-code-direct",
+        tool: "delegate_task",
+      } as const;
+      const other = { ...approval, projectId: ProjectId.make("project-other") };
+      yield* Effect.all(
+        [
+          service.updateSettings({ rememberCodexMcpToolApproval: approval }),
+          service.updateSettings({ rememberCodexMcpToolApproval: other }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
+      assert.sameDeepMembers([...saved.codexMcpToolApprovals], [approval, other]);
+      const secondTool = { ...approval, tool: "t3_thread_wait" };
+      yield* service.updateSettings({ rememberCodexMcpToolApproval: secondTool });
+      yield* service.updateSettings({ revokeCodexMcpToolApprovals: [approval, secondTool] });
+      const revoked = yield* decodeServerSettingsJson(
+        yield* fs.readFileString(config.settingsPath),
+      );
+      assert.deepEqual(revoked.codexMcpToolApprovals, [other]);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -783,6 +815,49 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           assert.isTrue(Option.isNone(yield* store.get(name)));
         }
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+  );
+
+  it.effect("isolates Groq keys across rename, reauthentication and profile removal", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const first = ProviderInstanceId.make("groq-account-01234567-1234-4123-8123-abcdef123456");
+      const second = ProviderInstanceId.make("groq-account-01234567-1234-4123-8123-abcdef123457");
+      const driver = ProviderDriverKind.make("groq");
+      const upsert = (instanceId: ProviderInstanceId, apiKey: string, displayName: string) =>
+        service.updateProviderInstance({
+          operation: "upsert",
+          instanceId,
+          instance: { driver, displayName, enabled: true, config: { apiKey } },
+        });
+      yield* upsert(first, "first-fixture", "Work");
+      const saved = yield* upsert(second, "second-fixture", "School");
+      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
+        secretReferences: true,
+      });
+      assert.notInclude(JSON.stringify(client), "fixture");
+      assert.notInclude(yield* fs.readFileString(config.settingsPath), "fixture");
+      assert.propertyVal(client.providerInstances[first]?.config, "apiKey", SECRET_REDACTED);
+      const renamed = yield* upsert(first, SECRET_REDACTED, "Research");
+      assert.propertyVal(renamed.providerInstances[first]?.config, "apiKey", "first-fixture");
+      const rotated = yield* upsert(second, "new-fixture", "Updated");
+      assert.propertyVal(rotated.providerInstances[second]?.config, "apiKey", "new-fixture");
+      const removed = yield* service.updateProviderInstance({
+        operation: "remove",
+        instanceId: first,
+      });
+      assert.isUndefined(removed.providerInstances[first]);
+      assert.propertyVal(removed.providerInstances[second]?.config, "apiKey", "new-fixture");
+      const secrets = yield* fs.readDirectory(config.secretsDir);
+      const slots = secrets.filter((name) => name.startsWith("provider-config-"));
+      assert.lengthOf(slots, 1);
+      if (yield* HostProcess.isWindows) {
+        const path = yield* Path.Path;
+        const stored = yield* fs.readFile(path.join(config.secretsDir, slots[0]!));
+        assert.isFalse(Buffer.from(stored).includes("new-fixture"));
+      }
+    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
   it.effect("moves saved provider credentials to the secret store when settings load", () =>
@@ -1572,6 +1647,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
               command: "npx",
               args: ["-y", "docs-mcp"],
               env: { DOCS_TOKEN: "${DOCS_TOKEN}" },
+              disabled: true,
             },
           },
           projectSettingsOverrides: {
@@ -1606,7 +1682,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             },
           },
           docs: {
-            enabled: true,
+            enabled: false,
             transport: {
               type: "stdio",
               command: "npx",

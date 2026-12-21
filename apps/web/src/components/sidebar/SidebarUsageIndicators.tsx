@@ -119,7 +119,8 @@ export function UsageStack({
 function ConnectedUsageStack() {
   const entries = useAtomValue(sidebarAccountsAtom);
   const parsedNow = Date.parse(`${useNowMinute()}:00Z`);
-  const now = Number.isFinite(parsedNow) ? parsedNow : Date.now();
+  const [initialTime] = useState(Date.now);
+  const now = Number.isFinite(parsedNow) ? parsedNow : initialTime;
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   return (
