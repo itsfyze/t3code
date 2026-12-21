@@ -30,7 +30,7 @@ jobs:
     # acquired by Runner of type hosted"). macos-latest is GitHub's default
     # macOS image and its largest free arm64 pool. Rosetta below handles the
     # x64 cross-build.
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 120
     env:
       T3CODE_TELEMETRY_CHANNEL: dev
