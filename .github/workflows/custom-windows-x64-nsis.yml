@@ -1,0 +1,74 @@
+name: Custom Windows x64 NSIS
+
+# Builds an unsigned Windows x64 NSIS installer of this fork's desktop app on a
+# free GitHub-hosted runner. Runs only on workflow_dispatch. No secrets are used.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custom-windows-x64-nsis
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Windows x64 NSIS
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      T3CODE_TELEMETRY_CHANNEL: dev
+    steps:
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - name: Install bundle dependencies
+        run: vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Enable T3 Connect public configuration
+        shell: bash
+        run: cp .env.example .env
+
+      - name: Align package versions to build version
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_version="$(node -p "require('./apps/desktop/package.json').version")"
+          version="${base_version}-win.${GITHUB_RUN_NUMBER}"
+          echo "version=$version" >> "$GITHUB_ENV"
+          node scripts/update-release-package-versions.ts "$version"
+
+      - name: Build Windows x64 NSIS
+        run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "$version" --verbose
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t3code-windows-x64-nsis
+          path: release/*
+          if-no-files-found: error
+          compression-level: 0
