@@ -93,5 +93,6 @@ jobs:
           vp test run --maxWorkers=2 \
             src/provider/{ProviderRegistry,CodexInstallation,antigravityAuthSupport,CodexManagedRuntime,CodexCliAuth}.test.ts \
             src/provider/Drivers/{ClaudeExecutable,ClaudeMaintenance,CodexDriver,GroqDriver,ProviderAccounts}.test.ts \
-            src/{serverSettings,settingsSecrets}.test.ts src/usage/UsageService.test.ts \
+            src/serverSettings.test.ts src/auth/ServerSecretStore.test.ts src/usage/UsageService.test.ts \
+            src/textGeneration/CodexTextGeneration.test.ts \
             src/orchestration-v2/testkit/{ClaudeReplayFixtures,PiReplayFixtures,CodexReplayFixtures}.integration.test.ts
