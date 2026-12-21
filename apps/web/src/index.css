@@ -2941,8 +2941,8 @@ code {
 
 /* Persistent Mode floating working timer pill (compact, centered above composer). */
 .persistent-mode-pill {
-  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
-  background: color-mix(in srgb, var(--popover) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border));
+  background: var(--popover);
   color: var(--muted-foreground);
   box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.45);
   backdrop-filter: blur(10px);
@@ -2956,7 +2956,7 @@ code {
 .persistent-mode-pill[data-status="running"],
 .persistent-mode-pill[data-status="verifying"],
 .persistent-mode-pill[data-status="continuing"] {
-  border-color: color-mix(in srgb, #a855f7 45%, var(--border));
+  border-color: color-mix(in srgb, #a855f7 26%, var(--border));
 }
 .persistent-mode-pill[data-status="failed"],
 .persistent-mode-pill[data-status="runtime_limit_reached"] {

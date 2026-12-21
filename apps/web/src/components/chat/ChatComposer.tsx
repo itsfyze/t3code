@@ -173,7 +173,6 @@ import { ReadAloudBar } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
-import { PersistentModePill } from "./PersistentModePill";
 import {
   attachmentsToReleaseOnUploadCapabilityLoss,
   classifyComposerAttachmentFile,
@@ -5561,11 +5560,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   return (
     <>
-      <PersistentModePill
-        key={JSON.stringify([environmentId, activeThreadId])}
-        environmentId={environmentId}
-        threadId={activeThreadId ?? null}
-      />
       {composerForm}
       {addingSecret ? (
         <AddSecretDialog

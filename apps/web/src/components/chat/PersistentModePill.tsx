@@ -15,7 +15,7 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { PauseIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -86,6 +86,7 @@ export const PersistentModePill = memo(function PersistentModePill({
     control,
   } = usePersistentMode({ environmentId, threadId });
 
+  const pickerAnchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [draftCustom, setDraftCustom] = useState<PersistentModeCustomDuration | null>(null);
   const [instruction, setInstruction] = useState("");
@@ -116,56 +117,59 @@ export const PersistentModePill = memo(function PersistentModePill({
   const terminal = isPersistentTerminalStatus(status);
   const inPicker = placement === "picker";
   const showTimer = session.config.enabled && active;
-  if (inPicker)
-    return (
-      <>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label={gt`Persistent mode`}
-                aria-pressed={session.config.enabled}
-                disabled={pending || !connected}
-                className={cn(
-                  "grid size-7 shrink-0 place-items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  session.config.enabled
-                    ? "border-primary/50 bg-primary/15"
-                    : "border-transparent hover:bg-muted",
-                )}
-                onClick={() => {
-                  const config = session.config.enabled
-                    ? session.config
-                    : loadPersistentModeDefaults();
-                  void configure({
-                    enabled: !session.config.enabled,
-                    preset: config.preset,
-                    customDuration: config.customDuration,
-                  });
-                }}
-              >
-                <InfinityGlyph active={false} />
-              </button>
-            }
-          />
-          <TooltipPopup>
-            <T>Persistent mode</T>
-          </TooltipPopup>
-        </Tooltip>
-        {status === "paused" && session.modelSelection ? (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => void control("resume")}
-            aria-label={gt`Resume persistent mode`}
-            className="rounded-md p-1 hover:bg-muted"
-          >
-            <PlayIcon className="size-4" />
-          </button>
-        ) : null}
-      </>
-    );
-  if (!showTimer) return null;
+  if (!inPicker && !showTimer) return null;
+  const pickerButton = inPicker ? (
+    <>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              ref={pickerAnchor}
+              type="button"
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(true);
+              }}
+              aria-label={gt`Persistent mode`}
+              aria-pressed={session.config.enabled}
+              disabled={pending || !connected}
+              className={cn(
+                "grid size-7 shrink-0 place-items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                session.config.enabled
+                  ? "border-primary/50 bg-primary/15"
+                  : "border-transparent hover:bg-muted",
+              )}
+              onClick={() => {
+                const config = remoteSession ? session.config : loadPersistentModeDefaults();
+                void configure({
+                  enabled: !session.config.enabled,
+                  preset: config.preset,
+                  customDuration: config.customDuration,
+                });
+              }}
+            >
+              <InfinityGlyph active={false} />
+            </button>
+          }
+        />
+        <TooltipPopup>
+          <T>Persistent mode. Right-click for settings.</T>
+        </TooltipPopup>
+      </Tooltip>
+      {status === "paused" && session.modelSelection ? (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void control("resume")}
+          aria-label={gt`Resume persistent mode`}
+          className="rounded-md p-1 hover:bg-muted"
+        >
+          <PlayIcon className="size-4" />
+        </button>
+      ) : null}
+    </>
+  ) : null;
   const elapsedMs = computePersistentActiveElapsedMs(session, nowMs);
   const elapsedLabel = formatPersistentElapsed(elapsedMs);
   const maxRuntimeLabel =
@@ -214,7 +218,7 @@ export const PersistentModePill = memo(function PersistentModePill({
       data-status={status}
       aria-label={gt`Persistent mode settings`}
       className={cn(
-        "persistent-mode-pill group inline-flex h-7 items-center gap-1.5 rounded-full px-3 leading-none font-medium select-none",
+        "persistent-mode-pill group inline-flex h-7 items-center gap-2 rounded-full px-3 leading-none font-medium select-none",
         "transition-[transform,opacity,background-color,border-color] duration-200 ease-out",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
       )}
@@ -229,45 +233,60 @@ export const PersistentModePill = memo(function PersistentModePill({
 
   return (
     <div
-      data-slot="persistent-mode-pill-host"
-      className="pointer-events-none relative mx-auto mb-2 flex w-full justify-center"
+      data-slot={inPicker ? undefined : "persistent-mode-pill-host"}
+      className={
+        inPicker
+          ? "shrink-0"
+          : "pointer-events-none relative mx-auto mb-2.5 flex w-full justify-center"
+      }
     >
-      <div className="pointer-events-auto">
+      <div className={inPicker ? "flex items-center" : "pointer-events-auto"}>
         <Popover open={open} onOpenChange={setOpen}>
-          <Tooltip>
-            <TooltipTrigger render={<PopoverTrigger render={pillButton} />} />
-            <TooltipPopup side="top">
-              <div className="flex flex-col gap-0.5">
-                <div className="font-medium text-foreground">
-                  <T>
-                    Persistent mode · <Var>{statusText}</Var>
-                  </T>
-                </div>
-                <div className="text-muted-foreground tabular-nums">
-                  <T>
-                    Active: <Var>{elapsedLabel}</Var> · Max: <Var>{maxRuntimeLabel}</Var>
-                  </T>
-                </div>
-                {remainingMs !== null && !terminal ? (
-                  <div className="text-muted-foreground tabular-nums">
+          {inPicker ? (
+            pickerButton
+          ) : (
+            <Tooltip>
+              <TooltipTrigger render={<PopoverTrigger render={pillButton} />} />
+              <TooltipPopup side="top">
+                <div className="flex flex-col gap-0.5">
+                  <div className="font-medium text-foreground">
                     <T>
-                      Remaining budget: <Var>{formatPersistentElapsed(remainingMs)}</Var>
+                      Persistent mode · <Var>{statusText}</Var>
                     </T>
                   </div>
-                ) : null}
-                <div className="text-muted-foreground">
-                  <T>
-                    Iteration <Var>{session.iteration}</Var>
-                  </T>
+                  <div className="text-muted-foreground tabular-nums">
+                    <T>
+                      Active: <Var>{elapsedLabel}</Var> · Max: <Var>{maxRuntimeLabel}</Var>
+                    </T>
+                  </div>
+                  {remainingMs !== null && !terminal ? (
+                    <div className="text-muted-foreground tabular-nums">
+                      <T>
+                        Remaining budget: <Var>{formatPersistentElapsed(remainingMs)}</Var>
+                      </T>
+                    </div>
+                  ) : null}
+                  <div className="text-muted-foreground">
+                    <T>
+                      Iteration <Var>{session.iteration}</Var>
+                    </T>
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground/80">
+                    <T>Click to adjust runtime limit or controls</T>
+                  </div>
                 </div>
-                <div className="mt-0.5 text-xs text-muted-foreground/80">
-                  <T>Click to adjust runtime limit or controls</T>
-                </div>
-              </div>
-            </TooltipPopup>
-          </Tooltip>
+              </TooltipPopup>
+            </Tooltip>
+          )}
 
-          <PopoverPopup side="top" align="center" sideOffset={8} width="md" padding="compact">
+          <PopoverPopup
+            anchor={inPicker ? pickerAnchor : undefined}
+            side={inPicker ? "left" : "top"}
+            align="center"
+            sideOffset={8}
+            width="md"
+            padding="compact"
+          >
             <div className="flex flex-col gap-3 px-1 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
