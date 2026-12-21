@@ -2940,6 +2940,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       );
       const h = yield* makeClaudeHarness({
         environment: { CLAUDE_CONFIG_DIR: configDir },
+        runtimePolicy: { cwd: NodePath.resolve("/workspace") },
         query: { onForkSession: realRunner.forkSession },
       });
       const now = yield* DateTime.now;
