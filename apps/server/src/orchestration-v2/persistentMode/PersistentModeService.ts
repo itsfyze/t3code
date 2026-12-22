@@ -44,6 +44,7 @@ import {
   mapPersistentStatusToLifecyclePhase,
   buildPersistentPlanAnchorMarkdown,
   hasMeaningfulPersistentProgress,
+  isStalePersistentCallback,
   computeOutputFingerprint,
   computeContinuationFingerprint,
   computeRetryBackoffMs,
@@ -412,11 +413,14 @@ export const make = Effect.gen(function* () {
               const current = yield* store.get(threadId);
               if (
                 !current ||
-                !current.config.enabled ||
-                isPersistentTerminalStatus(current.status) ||
-                current.status === "paused" ||
-                current.iteration !== expectedIteration ||
-                (current.generation ?? 0) !== expectedGeneration
+                isStalePersistentCallback({
+                  sessionEnabled: current.config.enabled,
+                  sessionGeneration: current.generation ?? 0,
+                  expectedGeneration,
+                  sessionStatus: current.status,
+                  expectedIteration,
+                  sessionIteration: current.iteration,
+                })
               ) {
                 return;
               }
