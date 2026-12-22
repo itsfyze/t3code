@@ -59,9 +59,7 @@ import {
   shouldRecoverSessionAsPaused,
 } from "./persistentModePolicy.ts";
 
-function collectGitEvidence(
-  cwd: string | null | undefined,
-): {
+function collectGitEvidence(cwd: string | null | undefined): {
   head: string | null;
   staged: string | null;
   unstaged: string | null;
@@ -917,6 +915,7 @@ export const make = Effect.gen(function* () {
                 activeStartedAt: null,
                 pausedAt: now,
                 updatedAt: now,
+                transitionReason: "approval_pending",
               });
             }
           } else if (
@@ -939,6 +938,7 @@ export const make = Effect.gen(function* () {
               activeStartedAt: now,
               pausedAt: null,
               updatedAt: now,
+              transitionReason: "approval_resolved",
             };
             yield* publish(next);
             yield* scheduleWatchdog(next, nowMs);
@@ -1367,6 +1367,7 @@ export const make = Effect.gen(function* () {
             continuationFingerprint,
             recoveryAttempts: (session.recoveryAttempts ?? 0) + 1,
             lastError: "Paused: proposed continuation was identical with no meaningful progress.",
+            transitionReason: "stalled_repeated_continuation",
             checkpoints: compaction.checkpoints.slice(-64),
           });
           return;
