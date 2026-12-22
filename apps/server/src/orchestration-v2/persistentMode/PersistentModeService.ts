@@ -323,6 +323,7 @@ export const make = Effect.gen(function* () {
               pausedAt: isoNow(nowMs),
               updatedAt: isoNow(nowMs),
               lastError: error.message,
+              transitionReason: "dispatch_failed_paused",
             });
           }),
         ),
@@ -434,6 +435,7 @@ export const make = Effect.gen(function* () {
                 activeStartedAt: isoNow(nowMs),
                 rateLimitResetAt: null,
                 updatedAt: isoNow(nowMs),
+                transitionReason: "retry_scheduled_dispatch",
               };
               yield* publish(next);
               yield* scheduleWatchdog(next, nowMs);
