@@ -326,6 +326,25 @@ export const make = Effect.gen(function* () {
     if (expectedGeneration !== undefined && (current.generation ?? 0) !== expectedGeneration)
       return;
     if (isPersistentTerminalStatus(current.status) || current.status === "paused") return;
+    // Fallback safety: if provider cannot continue, pause instead of dispatching stale context.
+    if (
+      current.providerCompatibility &&
+      current.providerCompatibility.supportsContinuation === false
+    ) {
+      const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+      yield* clearTimers(threadId);
+      yield* publish({
+        ...current,
+        ...pauseActiveClock(current, nowMs),
+        status: "paused",
+        pausedAt: isoNow(nowMs),
+        lastRunId: null,
+        updatedAt: isoNow(nowMs),
+        lastError: current.providerCompatibility.notes,
+        transitionReason: "provider_incompatible_paused",
+      });
+      return;
+    }
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     const meta = `<!-- persistence:origin=persistence session=${current.persistenceSessionId ?? "unknown"} iteration=${current.iteration} generation=${current.generation ?? 0} goalRevision=${current.goalRevision ?? 0} reason=${reason.replace(/[^a-zA-Z0-9_.:-]/g, "_")} ts=${nowMs} -->`;
     const taggedText = `${meta}\n${text}`;
