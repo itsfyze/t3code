@@ -685,8 +685,10 @@ export function buildPersistentPlanAnchorMarkdown(session: PersistentModeSession
     session.objective || "(none)",
     "",
     "## Acceptance criteria",
-    ...(session.acceptanceCriteria.length > 0
-      ? session.acceptanceCriteria.map((c) => `- ${c}`)
+    ...((Array.isArray(session.acceptanceCriteria) ? session.acceptanceCriteria : []).length > 0
+      ? (Array.isArray(session.acceptanceCriteria) ? session.acceptanceCriteria : []).map(
+          (c) => `- ${c}`,
+        )
       : ["- (none)"]),
     "",
     "## Checklist",

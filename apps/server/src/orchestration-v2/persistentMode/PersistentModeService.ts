@@ -46,6 +46,7 @@ import {
   hasMeaningfulPersistentProgress,
   isStalePersistentCallback,
   computeOutputFingerprint,
+  buildProgressEvidenceFingerprint,
   computeContinuationFingerprint,
   computeRetryBackoffMs,
   detectStagnation,
@@ -483,27 +484,42 @@ export const make = Effect.gen(function* () {
         };
         const reset = !input.enabled || !base.config.enabled;
         const state = reset ? makeDefaultSession(input.threadId, nowMs) : base;
+        const goalChanged = input.objective !== undefined && input.objective !== state.objective;
         const next: PersistentModeSession = {
           ...state,
           config: nextConfig,
-          generation: (base.generation ?? 0) + (input.enabled === base.config.enabled ? 0 : 1),
-          goalRevision:
-            input.objective !== undefined && input.objective !== state.objective
-              ? (state.goalRevision ?? 0) + 1
-              : (state.goalRevision ?? 0),
+          generation:
+            (base.generation ?? 0) +
+            ((input.enabled === base.config.enabled ? 0 : 1) + (goalChanged ? 1 : 0)),
+          goalRevision: goalChanged ? (state.goalRevision ?? 0) + 1 : (state.goalRevision ?? 0),
           originalObjective: state.originalObjective || input.objective || state.objective || "",
           objective: input.objective !== undefined ? input.objective : state.objective,
           acceptanceCriteria:
             input.acceptanceCriteria !== undefined
               ? input.acceptanceCriteria
               : state.acceptanceCriteria,
+          continuationFingerprint: goalChanged ? null : (state.continuationFingerprint ?? null),
+          lastOutputHash: goalChanged ? null : state.lastOutputHash,
+          stagnationCount: goalChanged ? 0 : state.stagnationCount,
+          plan: goalChanged ? [] : state.plan,
+          planAnchorMarkdown: goalChanged ? "" : (state.planAnchorMarkdown ?? ""),
+          transitionReason: !input.enabled
+            ? "disabled_by_user"
+            : goalChanged
+              ? "goal_revised"
+              : base.config.enabled
+                ? "config_updated"
+                : "enabled",
           updatedAt: isoNow(nowMs),
           ...(input.enabled
             ? {}
             : {
+                status: isPersistentTerminalStatus(state.status) ? state.status : "paused",
                 activeStartedAt: null,
                 pausedAt: isoNow(nowMs),
                 endReason: "Persistent Mode disabled by user.",
+                lastRunId: null,
+                continuationFingerprint: null,
               }),
         };
         if (!input.enabled) {
@@ -939,6 +955,7 @@ export const make = Effect.gen(function* () {
           }
           // New user/prioritized run takes precedence: cancel stale retry continuations.
           yield* FiberMap.remove(retryTimers, event.threadId);
+          const goalChangedByRun = Boolean(firstUserText && firstUserText !== session.objective);
           const next: PersistentModeSession = {
             ...session,
             status: session.status === "verifying" ? "verifying" : "running",
@@ -948,12 +965,18 @@ export const make = Effect.gen(function* () {
             lastRunId: run.id,
             objective: firstUserText || session.objective,
             originalObjective: session.originalObjective || session.objective || firstUserText,
-            goalRevision:
-              firstUserText && firstUserText !== session.objective
-                ? (session.goalRevision ?? 0) + 1
-                : (session.goalRevision ?? 0),
+            goalRevision: goalChangedByRun
+              ? (session.goalRevision ?? 0) + 1
+              : (session.goalRevision ?? 0),
             generation: (session.generation ?? 0) + 1,
             continuationFingerprint: null,
+            lastOutputHash: goalChangedByRun ? null : session.lastOutputHash,
+            stagnationCount: goalChangedByRun ? 0 : session.stagnationCount,
+            plan: goalChangedByRun ? [] : session.plan,
+            planAnchorMarkdown: goalChangedByRun ? "" : (session.planAnchorMarkdown ?? ""),
+            transitionReason: goalChangedByRun
+              ? "goal_revised_by_user_message"
+              : "user_message_preempted",
             modelSelection: session.modelSelection ?? run.modelSelection,
             providerCompatibility: compatibility,
             updatedAt: now,
@@ -1074,10 +1097,16 @@ export const make = Effect.gen(function* () {
           (item) => item.status === "completed",
         ).length;
         const outputHash = computeOutputFingerprint(assistantText);
+        const evidenceFingerprint = buildProgressEvidenceFingerprint({
+          outputHash,
+          planCompletedCount: currentCompleted,
+          planTotalCount: outcome.updatedPlan.length,
+          verificationSummary: outcome.verificationSummary,
+        });
 
         const meaningfulProgress = hasMeaningfulPersistentProgress({
           previousOutputHash: session.lastOutputHash,
-          currentOutputHash: outputHash,
+          currentOutputHash: evidenceFingerprint,
           previousCompletedCount: previousCompleted,
           currentCompletedCount: currentCompleted,
           previousVerificationSummary: session.lastVerificationResult ?? null,
@@ -1095,7 +1124,7 @@ export const make = Effect.gen(function* () {
             ? "Malformed persistence status tag; continuing safely."
             : null,
           lastRunId: null,
-          lastOutputHash: outputHash,
+          lastOutputHash: evidenceFingerprint,
           updatedAt: now,
           lastVerificationResult:
             outcome.verificationSummary ?? session.lastVerificationResult ?? null,
@@ -1111,7 +1140,7 @@ export const make = Effect.gen(function* () {
         const runtimeLimitReachedNow = isRuntimeLimitReached(baseAfterTurn, nowMs);
         const stagnation = detectStagnation({
           previousHash: session.lastOutputHash,
-          currentHash: outputHash,
+          currentHash: evidenceFingerprint,
           previousCompletedCount: previousCompleted,
           currentCompletedCount: currentCompleted,
           previousStagnationCount: session.stagnationCount,
