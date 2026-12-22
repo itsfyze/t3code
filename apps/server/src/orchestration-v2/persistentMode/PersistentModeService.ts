@@ -40,6 +40,7 @@ import {
   buildPersistentVerificationPrompt,
   compactPersistentContext,
   computeOutputFingerprint,
+  computeContinuationFingerprint,
   computeRetryBackoffMs,
   detectStagnation,
   evaluatePersistentTurnOutcome,
@@ -103,6 +104,15 @@ function makeDefaultSession(threadId: ThreadId, nowMs: number): PersistentModeSe
     updatedAt: now,
     completedAt: null,
     endReason: null,
+    persistenceSessionId: `ps-${threadId}-${nowMs}`,
+    generation: 0,
+    goalRevision: 0,
+    originalObjective: "",
+    lastProgressAt: null,
+    lastVerificationResult: null,
+    continuationFingerprint: null,
+    recoveryAttempts: 0,
+    taskBlockers: [],
   };
 }
 
@@ -262,17 +272,20 @@ export const make = Effect.gen(function* () {
     threadId: ThreadId,
     text: string,
     key: string,
-    _summary: string,
+    reason: string,
   ) {
     const current = yield* store.get(threadId);
-    if (!current) return;
+    if (!current || !current.config.enabled) return;
+    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+    const meta = `<!-- persistence:origin=persistence session=${current.persistenceSessionId ?? "unknown"} iteration=${current.iteration} generation=${current.generation ?? 0} goalRevision=${current.goalRevision ?? 0} reason=${reason.replace(/[^a-zA-Z0-9_.:-]/g, "_")} ts=${nowMs} -->`;
+    const taggedText = `${meta}\n${text}`;
     yield* engine
       .dispatch({
         type: "message.dispatch",
         commandId: CommandId.make("server:persistent-continue:" + threadId + ":" + key),
         threadId,
         messageId: MessageId.make("message:persistent-continue:" + threadId + ":" + key),
-        text,
+        text: taggedText,
         attachments: [],
         ...(current.modelSelection ? { modelSelection: current.modelSelection } : {}),
         dispatchMode: { type: "queue_after_active" },
@@ -371,6 +384,7 @@ export const make = Effect.gen(function* () {
     threadId: ThreadId,
     delayMs: number,
     expectedIteration: number,
+    expectedGeneration: number,
   ): Effect.Effect<void> =>
     FiberMap.run(
       retryTimers,
@@ -386,7 +400,8 @@ export const make = Effect.gen(function* () {
                 !current.config.enabled ||
                 isPersistentTerminalStatus(current.status) ||
                 current.status === "paused" ||
-                current.iteration !== expectedIteration
+                current.iteration !== expectedIteration ||
+                (current.generation ?? 0) !== expectedGeneration
               ) {
                 return;
               }
@@ -448,12 +463,25 @@ export const make = Effect.gen(function* () {
         const next: PersistentModeSession = {
           ...state,
           config: nextConfig,
+          generation: (base.generation ?? 0) + (input.enabled === base.config.enabled ? 0 : 1),
+          goalRevision:
+            input.objective !== undefined && input.objective !== state.objective
+              ? (state.goalRevision ?? 0) + 1
+              : (state.goalRevision ?? 0),
+          originalObjective: state.originalObjective || input.objective || state.objective || "",
           objective: input.objective !== undefined ? input.objective : state.objective,
           acceptanceCriteria:
             input.acceptanceCriteria !== undefined
               ? input.acceptanceCriteria
               : state.acceptanceCriteria,
           updatedAt: isoNow(nowMs),
+          ...(input.enabled
+            ? {}
+            : {
+                activeStartedAt: null,
+                pausedAt: isoNow(nowMs),
+                endReason: "Persistent Mode disabled by user.",
+              }),
         };
         if (!input.enabled) {
           yield* clearTimers(input.threadId);
@@ -553,6 +581,7 @@ export const make = Effect.gen(function* () {
             const next: PersistentModeSession = {
               ...existing,
               status: "paused",
+              generation: (existing.generation ?? 0) + 1,
               activeElapsedMs: frozen.activeElapsedMs,
               activeStartedAt: null,
               pausedAt: now,
@@ -695,6 +724,7 @@ export const make = Effect.gen(function* () {
             const next: PersistentModeSession = {
               ...existing,
               status: "cancelled",
+              generation: (existing.generation ?? 0) + 1,
               activeElapsedMs: frozen.activeElapsedMs,
               activeStartedAt: null,
               pausedAt: null,
@@ -872,6 +902,8 @@ export const make = Effect.gen(function* () {
             });
             return;
           }
+          // New user/prioritized run takes precedence: cancel stale retry continuations.
+          yield* FiberMap.remove(retryTimers, event.threadId);
           const next: PersistentModeSession = {
             ...session,
             status: session.status === "verifying" ? "verifying" : "running",
@@ -879,7 +911,14 @@ export const make = Effect.gen(function* () {
             wallClockStartedAt: session.wallClockStartedAt ?? now,
             pausedAt: null,
             lastRunId: run.id,
-            objective: firstUserText,
+            objective: firstUserText || session.objective,
+            originalObjective: session.originalObjective || session.objective || firstUserText,
+            goalRevision:
+              firstUserText && firstUserText !== session.objective
+                ? (session.goalRevision ?? 0) + 1
+                : (session.goalRevision ?? 0),
+            generation: (session.generation ?? 0) + 1,
+            continuationFingerprint: null,
             modelSelection: session.modelSelection ?? run.modelSelection,
             providerCompatibility: compatibility,
             updatedAt: now,
@@ -955,7 +994,7 @@ export const make = Effect.gen(function* () {
             };
             yield* FiberMap.remove(watchdogs, event.threadId);
             yield* publish(next);
-            yield* scheduleRetry(event.threadId, backoffMs, next.iteration);
+            yield* scheduleRetry(event.threadId, backoffMs, next.iteration, next.generation ?? 0);
             return;
           }
 
@@ -1144,14 +1183,54 @@ export const make = Effect.gen(function* () {
           ],
         });
 
+        const continuationFingerprint = computeContinuationFingerprint({
+          objective: baseAfterTurn.objective,
+          remainingTitles: baseAfterTurn.plan
+            .filter((i) => i.status !== "completed")
+            .map((i) => i.title),
+          lastError: baseAfterTurn.lastError,
+          verificationSummary: outcome.verificationSummary,
+          status: "continuing",
+        });
+        const repeatedContinuation =
+          continuationFingerprint !== null &&
+          continuationFingerprint === (session.continuationFingerprint ?? null) &&
+          currentCompleted <= previousCompleted;
+        const nextStagnationCount = repeatedContinuation
+          ? Math.max(stagnation.stagnationCount, session.stagnationCount + 1)
+          : stagnation.stagnationCount;
+
+        if (repeatedContinuation && nextStagnationCount >= session.config.stagnationThreshold) {
+          yield* clearTimers(event.threadId);
+          yield* publish({
+            ...baseAfterTurn,
+            status: "paused",
+            pausedAt: now,
+            stagnationCount: nextStagnationCount,
+            continuationFingerprint,
+            recoveryAttempts: (session.recoveryAttempts ?? 0) + 1,
+            lastError: "Paused: proposed continuation was identical with no meaningful progress.",
+            checkpoints: compaction.checkpoints.slice(-64),
+          });
+          return;
+        }
+
         const continuing: PersistentModeSession = {
           ...baseAfterTurn,
           status: "continuing",
           verified: false,
-          stagnationCount: stagnation.stagnationCount,
+          stagnationCount: nextStagnationCount,
           activeStartedAt: now,
           compactionSummary: compaction.compactionSummary || baseAfterTurn.compactionSummary,
           checkpoints: compaction.checkpoints.slice(-64),
+          continuationFingerprint,
+          lastProgressAt:
+            currentCompleted > previousCompleted || outputHash !== session.lastOutputHash
+              ? now
+              : (session.lastProgressAt ?? null),
+          recoveryAttempts: repeatedContinuation
+            ? (session.recoveryAttempts ?? 0) + 1
+            : (session.recoveryAttempts ?? 0),
         };
         yield* publish(continuing);
         yield* scheduleWatchdog(continuing, nowMs);

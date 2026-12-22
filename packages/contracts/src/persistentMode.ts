@@ -187,6 +187,22 @@ export const PersistentModeSession = Schema.Struct({
   updatedAt: IsoDateTime,
   completedAt: Schema.NullOr(IsoDateTime),
   endReason: Schema.NullOr(Schema.String),
+  // V2 additive fields (optional for backward-compatible decode of persisted sessions)
+  persistenceSessionId: Schema.optional(Schema.String),
+  generation: Schema.optional(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  ),
+  goalRevision: Schema.optional(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  ),
+  originalObjective: Schema.optional(Schema.String),
+  lastProgressAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  lastVerificationResult: Schema.optional(Schema.NullOr(Schema.String)),
+  continuationFingerprint: Schema.optional(Schema.NullOr(Schema.String)),
+  recoveryAttempts: Schema.optional(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  ),
+  taskBlockers: Schema.optional(Schema.Array(Schema.String)),
 });
 export type PersistentModeSession = typeof PersistentModeSession.Type;
 

@@ -19,6 +19,142 @@ const MAX_USER_INSTRUCTIONS = 24;
 const BASE_RETRY_BACKOFF_MS = 5_000;
 const MAX_RETRY_BACKOFF_MS = 120_000;
 
+export type PersistentTerminalSignal = "complete" | "blocked" | "continue";
+
+const TERMINAL_STATUS_TAG_RE =
+  /<persistence_status>\s*(CONTINUE|DONE|BLOCKED)\s*<\/persistence_status>[ \t]*(?::?[ \t]*([^\n\r]*))?/gi;
+
+export function stripCodeFencesForStatusParsing(text: string): string {
+  return text.replace(/```[\s\S]*?```/g, " ").replace(/~~~[\s\S]*?~~~/g, " ");
+}
+
+export interface ParsedTerminalPersistenceStatus {
+  readonly signal: PersistentTerminalSignal | null;
+  readonly blockerReason: string | null;
+  readonly malformed: boolean;
+  readonly matchedTagCount: number;
+  readonly source: "xml_tag" | "legacy_marker" | "none";
+}
+
+export function parseTerminalPersistenceStatus(text: string): ParsedTerminalPersistenceStatus {
+  const sanitized = stripCodeFencesForStatusParsing(text);
+  const matches = [...sanitized.matchAll(TERMINAL_STATUS_TAG_RE)].map((match) => {
+    const raw = (match[1] ?? "").toUpperCase();
+    const signal: PersistentTerminalSignal =
+      raw === "DONE" ? "complete" : raw === "BLOCKED" ? "blocked" : "continue";
+    const trailing = (match[2] ?? "").trim();
+    return { signal, trailing };
+  });
+
+  if (matches.length === 1) {
+    const only = matches[0]!;
+    return {
+      signal: only.signal,
+      blockerReason:
+        only.signal === "blocked" ? only.trailing || "Unrecoverable blocker reported." : null,
+      malformed: false,
+      matchedTagCount: 1,
+      source: "xml_tag",
+    };
+  }
+
+  if (matches.length > 1) {
+    const signals = new Set(matches.map((m) => m.signal));
+    return {
+      signal: null,
+      blockerReason: signals.has("blocked")
+        ? matches.find((m) => m.signal === "blocked")?.trailing ||
+          "Malformed persistence status tags."
+        : "Malformed persistence status tags.",
+      malformed: true,
+      matchedTagCount: matches.length,
+      source: "xml_tag",
+    };
+  }
+
+  const legacy = sanitized;
+  const hasCompleteMarker = legacy.includes(PERSISTENT_STATUS_COMPLETE_MARKER);
+  const hasBlockedMarker = legacy.includes(PERSISTENT_STATUS_BLOCKED_MARKER);
+  const hasContinueMarker = legacy.includes(PERSISTENT_STATUS_CONTINUE_MARKER);
+  const markerCount = [hasCompleteMarker, hasBlockedMarker, hasContinueMarker].filter(
+    Boolean,
+  ).length;
+
+  if (markerCount > 1) {
+    return {
+      signal: null,
+      blockerReason: "Contradictory legacy persistence status markers.",
+      malformed: true,
+      matchedTagCount: markerCount,
+      source: "legacy_marker",
+    };
+  }
+  if (hasBlockedMarker) {
+    const afterMarker = legacy.slice(
+      legacy.indexOf(PERSISTENT_STATUS_BLOCKED_MARKER) + PERSISTENT_STATUS_BLOCKED_MARKER.length,
+    );
+    const reason = afterMarker.split(/\r?\n/)[0]?.trim() || "Unrecoverable blocker reported.";
+    return {
+      signal: "blocked",
+      blockerReason: reason,
+      malformed: false,
+      matchedTagCount: 1,
+      source: "legacy_marker",
+    };
+  }
+  if (hasCompleteMarker) {
+    return {
+      signal: "complete",
+      blockerReason: null,
+      malformed: false,
+      matchedTagCount: 1,
+      source: "legacy_marker",
+    };
+  }
+  if (hasContinueMarker) {
+    return {
+      signal: "continue",
+      blockerReason: null,
+      malformed: false,
+      matchedTagCount: 1,
+      source: "legacy_marker",
+    };
+  }
+
+  return {
+    signal: null,
+    blockerReason: null,
+    malformed: false,
+    matchedTagCount: 0,
+    source: "none",
+  };
+}
+
+export function computeContinuationFingerprint(input: {
+  readonly objective: string;
+  readonly remainingTitles: ReadonlyArray<string>;
+  readonly lastError: string | null;
+  readonly verificationSummary: string | null;
+  readonly status: string;
+}): string {
+  const normalized = [
+    input.status,
+    input.objective.trim().toLowerCase(),
+    input.lastError?.trim().toLowerCase() ?? "",
+    input.verificationSummary?.trim().toLowerCase() ?? "",
+    ...input.remainingTitles.map((t) => t.trim().toLowerCase()),
+  ]
+    .join("|")
+    .replace(/\s+/g, " ")
+    .slice(0, 4000);
+  let hash = 2166136261;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
 /** Assess provider compatibility honestly from driver kind and adapter capabilities. */
 export function assessPersistentModeCompatibility(
   driver: string,
@@ -260,6 +396,8 @@ export interface PersistentTurnOutcome {
   readonly blockerReason: string | null;
   readonly verificationSummary: string | null;
   readonly summary: string;
+  readonly statusSource: ParsedTerminalPersistenceStatus["source"];
+  readonly malformedStatus: boolean;
 }
 
 const PLAN_LINE_RE = /^\s*[-*]\s*\[([ xX~/!-])\]\s+(.+)$/;
@@ -280,14 +418,13 @@ function parsePlanStatusChar(marker: string): PersistentModePlanItemStatus {
   }
 }
 
-/** Extract optional `[PERSISTENT_PLAN]` checklist items from assistant output. */
+/** Extract optional [PERSISTENT_PLAN] checklist items from assistant output. */
 export function extractPlanUpdates(
   text: string,
   currentPlan: ReadonlyArray<PersistentModePlanItem>,
 ): ReadonlyArray<PersistentModePlanItem> {
   const blockMatch = text.match(/\[PERSISTENT_PLAN\]([\s\S]*?)(?:\[\/PERSISTENT_PLAN\]|$)/i);
   if (!blockMatch?.[1]) return currentPlan;
-
   const lines = blockMatch[1].split(/\r?\n/);
   const parsed: PersistentModePlanItem[] = [];
   let index = 0;
@@ -297,11 +434,7 @@ export function extractPlanUpdates(
     const title = match[2].trim();
     if (!title) continue;
     index += 1;
-    parsed.push({
-      id: `plan-${index}`,
-      title,
-      status: parsePlanStatusChar(match[1]),
-    });
+    parsed.push({ id: `plan-${index}`, title, status: parsePlanStatusChar(match[1]) });
   }
   return parsed.length > 0 ? parsed : currentPlan;
 }
@@ -314,32 +447,32 @@ export function evaluatePersistentTurnOutcome(
   const trimmed = assistantText.trim();
   const updatedPlan = extractPlanUpdates(trimmed, currentPlan);
   const summary = trimmed.replace(/\s+/g, " ").slice(0, 320) || "Completed iteration.";
-
   const verificationMatch = trimmed.match(/\[PERSISTENT_VERIFICATION:\s*([^\]]+)\]/i);
   const verificationSummary = verificationMatch?.[1]?.trim() || null;
-
-  const hasCompleteMarker = trimmed.includes(PERSISTENT_STATUS_COMPLETE_MARKER);
-  const hasBlockedMarker = trimmed.includes(PERSISTENT_STATUS_BLOCKED_MARKER);
-  const hasContinueMarker = trimmed.includes(PERSISTENT_STATUS_CONTINUE_MARKER);
-
-  if (hasBlockedMarker) {
-    const afterMarker = trimmed.slice(
-      trimmed.indexOf(PERSISTENT_STATUS_BLOCKED_MARKER) + PERSISTENT_STATUS_BLOCKED_MARKER.length,
-    );
-    const reason = afterMarker.split(/\r?\n/)[0]?.trim() || "Unrecoverable blocker reported.";
+  const status = parseTerminalPersistenceStatus(trimmed);
+  if (status.malformed) {
+    return {
+      signal: "continue",
+      updatedPlan,
+      blockerReason: status.blockerReason,
+      verificationSummary,
+      summary: `Malformed persistence status: ${summary}`,
+      statusSource: status.source,
+      malformedStatus: true,
+    };
+  }
+  if (status.signal === "blocked") {
     return {
       signal: "blocked",
       updatedPlan,
-      blockerReason: reason,
+      blockerReason: status.blockerReason ?? "Unrecoverable blocker reported.",
       verificationSummary,
       summary,
+      statusSource: status.source,
+      malformedStatus: false,
     };
   }
-
-  const allPlanCompleted =
-    updatedPlan.length > 0 && updatedPlan.every((item) => item.status === "completed");
-
-  if (hasCompleteMarker && !hasContinueMarker) {
+  if (status.signal === "complete") {
     return {
       signal: "complete",
       updatedPlan: updatedPlan.map((item) =>
@@ -350,43 +483,30 @@ export function evaluatePersistentTurnOutcome(
       blockerReason: null,
       verificationSummary,
       summary,
+      statusSource: status.source,
+      malformedStatus: false,
     };
   }
-
-  if (allPlanCompleted && !hasContinueMarker) {
+  if (status.signal === "continue") {
     return {
-      signal: "complete",
+      signal: "continue",
       updatedPlan,
       blockerReason: null,
       verificationSummary,
       summary,
+      statusSource: status.source,
+      malformedStatus: false,
     };
   }
-
-  // Natural-completion fallback for models that don't echo markers when no plan items remain.
-  const looksExplicitlyDone =
-    updatedPlan.length === 0 &&
-    !hasContinueMarker &&
-    /\b(all (?:tasks|objectives|requirements|tests) (?:are )?(?:complete|completed|done|passing)|implementation is complete|ready for review)\b/i.test(
-      trimmed,
-    );
-
-  if (looksExplicitlyDone) {
-    return {
-      signal: "complete",
-      updatedPlan,
-      blockerReason: null,
-      verificationSummary,
-      summary,
-    };
-  }
-
+  // No explicit status tag/marker: missing status is NOT completion.
   return {
     signal: "continue",
     updatedPlan,
     blockerReason: null,
     verificationSummary,
     summary,
+    statusSource: status.source,
+    malformedStatus: false,
   };
 }
 
@@ -529,7 +649,8 @@ export function buildPersistentContinuationPrompt(session: PersistentModeSession
   lines.push(
     "",
     "Respond with concrete progress. When updating the plan, include a [PERSISTENT_PLAN] block with `- [x]`/`- [ ]` items.",
-    `End with exactly one marker: ${PERSISTENT_STATUS_CONTINUE_MARKER} if work remains, ${PERSISTENT_STATUS_COMPLETE_MARKER} if everything is complete and ready to verify, or ${PERSISTENT_STATUS_BLOCKED_MARKER} <reason> if blocked.`,
+    "End with exactly one terminal status tag (outside code fences): <persistence_status>CONTINUE</persistence_status> if work remains, <persistence_status>DONE</persistence_status> if everything is complete and ready to verify, or <persistence_status>BLOCKED</persistence_status> <reason> if blocked.",
+    "Do not place the terminal status tag inside code fences or quoted examples.",
   );
 
   return lines.join("\n");
@@ -559,7 +680,7 @@ export function buildPersistentVerificationPrompt(session: PersistentModeSession
   }
   lines.push(
     "",
-    `Include [PERSISTENT_VERIFICATION: <concise result>] and finish with ${PERSISTENT_STATUS_COMPLETE_MARKER} if fully verified, ${PERSISTENT_STATUS_CONTINUE_MARKER} if more fixes are needed, or ${PERSISTENT_STATUS_BLOCKED_MARKER} <reason> if blocked.`,
+    "Include [PERSISTENT_VERIFICATION: <concise result>] and finish with exactly one terminal status tag (outside code fences): <persistence_status>DONE</persistence_status> if fully verified, <persistence_status>CONTINUE</persistence_status> if more fixes are needed, or <persistence_status>BLOCKED</persistence_status> <reason> if blocked.",
   );
   return lines.join("\n");
 }

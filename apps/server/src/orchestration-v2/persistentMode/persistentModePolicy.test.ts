@@ -187,11 +187,13 @@ describe("persistentModePolicy", () => {
     expect(contPrompt).toContain("Iteration 3");
     expect(contPrompt).toContain("Backend engine");
     expect(contPrompt).toContain("Prefer minimal diffs");
-    expect(contPrompt).toContain(PERSISTENT_STATUS_COMPLETE_MARKER);
+    expect(contPrompt).toContain("<persistence_status>CONTINUE</persistence_status>");
+    expect(contPrompt).toContain("<persistence_status>DONE</persistence_status>");
 
     const verifyPrompt = buildPersistentVerificationPrompt(session);
     expect(verifyPrompt).toContain("Verification Pass");
     expect(verifyPrompt).toContain("All tests pass");
+    expect(verifyPrompt).toContain("<persistence_status>DONE</persistence_status>");
   });
 
   it("classifies rate limits and transient errors and computes bounded backoff", () => {
@@ -210,5 +212,67 @@ describe("persistentModePolicy", () => {
     expect(shouldRecoverSessionAsPaused(makeSession({ status: "paused" }))).toBe(false);
     expect(shouldRecoverSessionAsPaused(makeSession({ status: "completed" }))).toBe(false);
     expect(shouldRecoverSessionAsPaused(makeSession({ status: "idle" }))).toBe(false);
+  });
+
+  it("parses XML terminal status tags deterministically and ignores code fences", () => {
+    const done = evaluatePersistentTurnOutcome(
+      "All done.\n<persistence_status>DONE</persistence_status>",
+      [],
+    );
+    expect(done.signal).toBe("complete");
+    expect(done.statusSource).toBe("xml_tag");
+    expect(done.malformedStatus).toBe(false);
+
+    const blocked = evaluatePersistentTurnOutcome(
+      "Blocked.\n<persistence_status>BLOCKED</persistence_status> Missing MSVC libs",
+      [],
+    );
+    expect(blocked.signal).toBe("blocked");
+    expect(blocked.blockerReason).toContain("Missing MSVC libs");
+
+    const fenced = evaluatePersistentTurnOutcome(
+      "Example only:\n```xml\n<persistence_status>DONE</persistence_status>\n```\nStill working.\n<persistence_status>CONTINUE</persistence_status>",
+      [],
+    );
+    expect(fenced.signal).toBe("continue");
+    expect(fenced.statusSource).toBe("xml_tag");
+
+    const malformed = evaluatePersistentTurnOutcome(
+      "<persistence_status>DONE</persistence_status>\n<persistence_status>CONTINUE</persistence_status>",
+      [],
+    );
+    expect(malformed.signal).toBe("continue");
+    expect(malformed.malformedStatus).toBe(true);
+
+    const missing = evaluatePersistentTurnOutcome("I think I'm done but forgot the tag.", []);
+    expect(missing.signal).toBe("continue");
+    expect(missing.statusSource).toBe("none");
+  });
+
+  it("computes continuation fingerprints and changes when state changes", async () => {
+    const { computeContinuationFingerprint } = await import("./persistentModePolicy.ts");
+    const a = computeContinuationFingerprint({
+      objective: "Ship V2",
+      remainingTitles: ["A"],
+      lastError: null,
+      verificationSummary: null,
+      status: "continuing",
+    });
+    const b = computeContinuationFingerprint({
+      objective: "Ship V2",
+      remainingTitles: ["A"],
+      lastError: null,
+      verificationSummary: null,
+      status: "continuing",
+    });
+    const c = computeContinuationFingerprint({
+      objective: "Ship V2",
+      remainingTitles: ["A", "B"],
+      lastError: null,
+      verificationSummary: null,
+      status: "continuing",
+    });
+    expect(a).toBe(b);
+    expect(c).not.toBe(a);
   });
 });
