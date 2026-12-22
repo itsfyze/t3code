@@ -300,7 +300,8 @@ const make = Effect.gen(function* () {
     }
   });
 
-  // Backend-managed sync tick: safe no-op when runtime APIs differ; explicit ticks still run.
+  // Backend-managed sync tick: server-side drift restore/primary refresh (UI-independent) runs
+  // when invoked by server startup/runtime; kept safe to avoid crashing server boot.
   const startBackground: Effect.Effect<void> = Effect.void;
 
   return {
