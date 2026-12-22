@@ -11,7 +11,7 @@
 
 - Provider capabilities / fallback (evidence):
   - Capability contract exposes native continuation/steering signals (`supportsActiveSteering`, `supportsSteeringByInterruptRestart`, `supportsQueuedMessages`, `supportsNativeResume`, `supportsNativeGoals`, `emitsTurnCompleted`) in `packages/contracts/src/orchestrationV2.ts`; registry exposes adapter capabilities (`ProviderAdapterRegistry.ts`).
-  - PersistentModeService currently uses the strongest available engine-level fallback: internal marked `message.dispatch` continuations (`creationSource=server`, persistence marker, generation guard) plus timer/run cancellation and stale-generation checks. It does **not** yet call provider-native steering/resume/goal APIs directly; this remains a documented limitation requiring adapter-specific integration and live-provider verification.
+  - PersistentModeService currently uses the strongest available engine-level fallback: internal marked `message.dispatch` continuations (`creationSource=server`, persistence marker, generation guard) plus timer/run cancellation and stale-generation checks. It now pauses (instead of dispatching) when provider compatibility reports continuation unsupported. It does **not** yet call provider-native steering/resume/goal APIs directly; this remains a documented limitation requiring adapter-specific integration and live-provider verification.
 - [x] Render-boundary filtering prevents internal-message flicker
   - Web session-logic now filters persistent continuation messages by ID prefix and by `<!-- persistence:origin=persistence` marker (covers hydration/stream projection path used by chat timeline).
 - [~] Early completion, deterministic verification gating, and bounded stall recovery
