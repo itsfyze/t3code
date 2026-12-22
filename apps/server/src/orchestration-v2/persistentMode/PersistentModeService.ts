@@ -1356,8 +1356,9 @@ export const make = Effect.gen(function* () {
           const verifying: PersistentModeSession = {
             ...baseAfterTurn,
             status: "verifying",
-            verified: true,
+            verified: false,
             activeStartedAt: now,
+            transitionReason: "verification_requested",
             checkpoints: [
               ...baseAfterTurn.checkpoints.slice(-63),
               makeCheckpoint(
