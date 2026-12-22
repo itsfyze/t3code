@@ -602,6 +602,25 @@ export function decidePersistentTurnAction(
   };
 }
 /** Detect unproductive repetition / stagnation across consecutive iterations. */
+
+export function hasMeaningfulPersistentProgress(input: {
+  readonly previousOutputHash: string | null;
+  readonly currentOutputHash: string;
+  readonly previousCompletedCount: number;
+  readonly currentCompletedCount: number;
+  readonly previousVerificationSummary: string | null;
+  readonly currentVerificationSummary: string | null;
+}): boolean {
+  if (input.currentCompletedCount > input.previousCompletedCount) return true;
+  if (
+    (input.currentVerificationSummary ?? null) !== (input.previousVerificationSummary ?? null) &&
+    !!input.currentVerificationSummary
+  )
+    return true;
+  if (input.previousOutputHash !== null && input.previousOutputHash !== input.currentOutputHash)
+    return true;
+  return false;
+}
 export function detectStagnation(input: {
   readonly previousHash: string | null;
   readonly currentHash: string;

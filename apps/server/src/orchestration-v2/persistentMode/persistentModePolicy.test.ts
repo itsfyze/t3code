@@ -395,4 +395,47 @@ describe("persistentModePolicy", () => {
     expect(md).toContain("msvc libs missing");
     expect(md).toContain("Goal revision: 2");
   });
+  it("detects meaningful progress from checklist, verification, or output changes", async () => {
+    const { hasMeaningfulPersistentProgress } = await import("./persistentModePolicy.ts");
+    expect(
+      hasMeaningfulPersistentProgress({
+        previousOutputHash: "a",
+        currentOutputHash: "a",
+        previousCompletedCount: 1,
+        currentCompletedCount: 2,
+        previousVerificationSummary: null,
+        currentVerificationSummary: null,
+      }),
+    ).toBe(true);
+    expect(
+      hasMeaningfulPersistentProgress({
+        previousOutputHash: "a",
+        currentOutputHash: "a",
+        previousCompletedCount: 1,
+        currentCompletedCount: 1,
+        previousVerificationSummary: null,
+        currentVerificationSummary: "tests passed",
+      }),
+    ).toBe(true);
+    expect(
+      hasMeaningfulPersistentProgress({
+        previousOutputHash: "a",
+        currentOutputHash: "b",
+        previousCompletedCount: 1,
+        currentCompletedCount: 1,
+        previousVerificationSummary: null,
+        currentVerificationSummary: null,
+      }),
+    ).toBe(true);
+    expect(
+      hasMeaningfulPersistentProgress({
+        previousOutputHash: "a",
+        currentOutputHash: "a",
+        previousCompletedCount: 1,
+        currentCompletedCount: 1,
+        previousVerificationSummary: "x",
+        currentVerificationSummary: "x",
+      }),
+    ).toBe(false);
+  });
 });
