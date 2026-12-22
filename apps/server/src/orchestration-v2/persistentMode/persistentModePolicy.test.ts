@@ -607,4 +607,30 @@ describe("persistentModePolicy", () => {
       }).action,
     ).toBe("runtime_limit_reached");
   });
+  it("builds progress evidence fingerprint from git and non-git signals", async () => {
+    const { buildProgressEvidenceFingerprint } = await import("./persistentModePolicy.ts");
+    const a = buildProgressEvidenceFingerprint({
+      outputHash: "o1",
+      planCompletedCount: 1,
+      planTotalCount: 3,
+      verificationSummary: null,
+      git: { head: "abc", staged: "", unstaged: "diff1", untrackedCount: 0 },
+    });
+    const b = buildProgressEvidenceFingerprint({
+      outputHash: "o1",
+      planCompletedCount: 1,
+      planTotalCount: 3,
+      verificationSummary: null,
+      git: { head: "abc", staged: "", unstaged: "diff2", untrackedCount: 0 },
+    });
+    const c = buildProgressEvidenceFingerprint({
+      outputHash: "o1",
+      planCompletedCount: 2,
+      planTotalCount: 3,
+      verificationSummary: null,
+      git: { head: "abc", staged: "", unstaged: "diff1", untrackedCount: 0 },
+    });
+    expect(a).not.toBe(b);
+    expect(a).not.toBe(c);
+  });
 });

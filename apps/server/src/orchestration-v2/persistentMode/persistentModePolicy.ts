@@ -603,6 +603,32 @@ export function decidePersistentTurnAction(
 }
 /** Detect unproductive repetition / stagnation across consecutive iterations. */
 
+export function buildProgressEvidenceFingerprint(input: {
+  readonly outputHash: string | null;
+  readonly planCompletedCount: number;
+  readonly planTotalCount: number;
+  readonly verificationSummary: string | null;
+  readonly git?: {
+    readonly head?: string | null;
+    readonly staged?: string | null;
+    readonly unstaged?: string | null;
+    readonly untrackedCount?: number | null;
+  } | null;
+  readonly artifactKeys?: ReadonlyArray<string>;
+}): string {
+  const parts = [
+    input.outputHash ?? "",
+    String(input.planCompletedCount),
+    String(input.planTotalCount),
+    input.verificationSummary ?? "",
+    input.git?.head ?? "",
+    input.git?.staged ?? "",
+    input.git?.unstaged ?? "",
+    String(input.git?.untrackedCount ?? ""),
+    ...(input.artifactKeys ?? []),
+  ];
+  return computeOutputFingerprint(parts.join("|"));
+}
 export function hasMeaningfulPersistentProgress(input: {
   readonly previousOutputHash: string | null;
   readonly currentOutputHash: string;
