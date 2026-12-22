@@ -9,6 +9,12 @@ import {
   PersistentModeUpdateLimitInput,
 } from "./persistentMode.ts";
 import {
+  EnvironmentSyncApplyResult,
+  EnvironmentSyncManifest,
+  EnvironmentSyncSetRoleInput,
+  EnvironmentSyncStatus,
+} from "./environmentSync.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -713,6 +719,13 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  environmentSyncGetStatus: "environmentSync.getStatus",
+  environmentSyncSetRole: "environmentSync.setRole",
+  environmentSyncGetManifest: "environmentSync.getManifest",
+  environmentSyncApplyManifest: "environmentSync.applyManifest",
+  environmentSyncSetAutoSync: "environmentSync.setAutoSync",
+  environmentSyncSetAppearance: "environmentSync.setAppearance",
+
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -1216,6 +1229,37 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   }),
   success: ServerSettingsUpdateResult,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsEnvironmentSyncGetStatusRpc = Rpc.make(WS_METHODS.environmentSyncGetStatus, {
+  payload: Schema.Struct({}),
+  success: EnvironmentSyncStatus,
+  error: EnvironmentAuthorizationError,
+});
+const WsEnvironmentSyncSetRoleRpc = Rpc.make(WS_METHODS.environmentSyncSetRole, {
+  payload: EnvironmentSyncSetRoleInput,
+  success: EnvironmentSyncStatus,
+  error: EnvironmentAuthorizationError,
+});
+const WsEnvironmentSyncGetManifestRpc = Rpc.make(WS_METHODS.environmentSyncGetManifest, {
+  payload: Schema.Struct({}),
+  success: EnvironmentSyncManifest,
+  error: EnvironmentAuthorizationError,
+});
+const WsEnvironmentSyncApplyManifestRpc = Rpc.make(WS_METHODS.environmentSyncApplyManifest, {
+  payload: Schema.Struct({ manifest: EnvironmentSyncManifest }),
+  success: EnvironmentSyncApplyResult,
+  error: EnvironmentAuthorizationError,
+});
+const WsEnvironmentSyncSetAutoSyncRpc = Rpc.make(WS_METHODS.environmentSyncSetAutoSync, {
+  payload: Schema.Struct({ enabled: Schema.Boolean }),
+  success: EnvironmentSyncStatus,
+  error: EnvironmentAuthorizationError,
+});
+const WsEnvironmentSyncSetAppearanceRpc = Rpc.make(WS_METHODS.environmentSyncSetAppearance, {
+  payload: Schema.Struct({ persistentModeAccentColor: Schema.String }),
+  success: EnvironmentSyncStatus,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsServerDiscoverSourceControlRpc = Rpc.make(WS_METHODS.serverDiscoverSourceControl, {
@@ -2878,6 +2922,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
+  WsEnvironmentSyncGetStatusRpc,
+  WsEnvironmentSyncSetRoleRpc,
+  WsEnvironmentSyncGetManifestRpc,
+  WsEnvironmentSyncApplyManifestRpc,
+  WsEnvironmentSyncSetAutoSyncRpc,
+  WsEnvironmentSyncSetAppearanceRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,

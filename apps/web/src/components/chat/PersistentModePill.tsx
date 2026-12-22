@@ -137,7 +137,7 @@ export const PersistentModePill = memo(function PersistentModePill({
               className={cn(
                 "grid size-7 shrink-0 place-items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 session.config.enabled
-                  ? "border-border bg-muted"
+                  ? "border-[color:color-mix(in_srgb,var(--persistent-accent)_35%,var(--border))] bg-[color:color-mix(in_srgb,var(--persistent-accent)_12%,transparent)]"
                   : "border-transparent hover:bg-muted",
               )}
               onClick={() => {
@@ -149,7 +149,7 @@ export const PersistentModePill = memo(function PersistentModePill({
                 });
               }}
             >
-              <InfinityGlyph active={false} />
+              <InfinityGlyph active={session.config.enabled} />
             </button>
           }
         />

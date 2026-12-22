@@ -63,7 +63,9 @@
     "release:smoke": "node scripts/release-smoke.ts",
     "clip:whats-new": "node scripts/whats-new-clip.ts",
     "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist apps/*/dist-electron packages/*/dist .vite-plus apps/*/.vite-plus packages/*/.vite-plus",
-    "sync:repos": "node scripts/sync-reference-repos.ts"
+    "sync:repos": "node scripts/sync-reference-repos.ts",
+    "dist:server:linux:x64": "node scripts/build-server-artifact.ts x64",
+    "dist:server:linux:arm64": "node scripts/build-server-artifact.ts arm64"
   },
   "devDependencies": {
     "@coderabbitai/config": "1.2.0",

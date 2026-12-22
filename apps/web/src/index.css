@@ -115,6 +115,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 :root {
+  --persistent-accent: #a78bfa;
   --app-scrollbar-width: 6px;
   --appearance-contrast-base: 100%;
   --appearance-contrast-boost: 0%;
@@ -807,6 +808,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
   :root {
+    --persistent-accent: #a78bfa;
     /* Keep the original T3 Code artwork palettes as the defaults. Built-in
        themes override them with their own pigments in the components layer. */
     --stage-art-top: oklch(0.782169 0.123386 240.226);
@@ -1258,6 +1260,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 :root {
+  --persistent-accent: #a78bfa;
   color-scheme: light;
   --radius: 0.5rem;
   --background: var(--color-zinc-25);
@@ -1432,6 +1435,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 /* Modified files get a muted blue so added and deleted files lead. Built from the info token,
    which themes do not override, so it stays blue in every theme. */
 :root {
+  --persistent-accent: #a78bfa;
   --diff-modified-icon: color-mix(in srgb, var(--info-foreground) 50%, var(--muted-foreground));
 
   @variant dark {
@@ -1956,6 +1960,7 @@ body {
    card) must opt in via the surface-grain utility, or they lose the
    grain's subtle brightening and stand out against the body. */
 :root {
+  --persistent-accent: #a78bfa;
   --surface-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
   --surface-grain-size: 256px 256px;
 }
@@ -1996,6 +2001,7 @@ code {
    boundary, so defining them once here routes every code surface through the
    appearance font tokens. */
 :root {
+  --persistent-accent: #a78bfa;
   --diffs-font-family: var(--font-mono);
   --diffs-header-font-family: var(--font-sans);
 }
@@ -2582,6 +2588,7 @@ code {
 }
 
 :root {
+  --persistent-accent: #a78bfa;
   --diff-addition: var(--success);
   --diff-deletion: var(--destructive);
   --diff-addition-foreground: light-dark(var(--color-emerald-700), var(--color-emerald-400));
@@ -2974,12 +2981,17 @@ code {
   color: var(--muted-foreground);
   filter: drop-shadow(0 0 0 transparent);
   transition:
+    color 180ms ease,
     filter 180ms ease,
     opacity 180ms ease;
   opacity: 0.9;
 }
 .persistent-mode-infinity--active {
+  color: var(--persistent-accent, #a78bfa);
   opacity: 1;
+  filter: drop-shadow(
+    0 0 6px color-mix(in srgb, var(--persistent-accent, #a78bfa) 35%, transparent)
+  );
   animation: persistent-mode-infinity-pulse 1.8s ease-in-out infinite;
 }
 

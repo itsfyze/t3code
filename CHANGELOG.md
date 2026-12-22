@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add Persistent Mode (harness-level) with active working-time runtime budget, stop-on-completion behavior, and a purple infinity control with a configurable accent in Themes.
+- Add Environment Sync foundation: primary/remote roles, portable manifest with checksum/revision, drift detection/restore, auto-sync transport over authenticated environment connections, and a settings UI for status and manual sync.
+- Add headless Linux server artifact packaging script and custom-fork release resolution env vars for pinned runtime/self-update flows.
+
 ## 0.1.18
 
 - Merge the latest upstream provider runtime with the fork’s manual account picker and per-account usage indicators.

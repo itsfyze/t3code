@@ -252,6 +252,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
+import * as EnvironmentSyncService from "./environmentSync.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
@@ -2268,6 +2269,7 @@ export const layerServerConfigWsRpc = (options: {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       const config = yield* ServerConfig.ServerConfig;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
+      const environmentSync = yield* EnvironmentSyncService.EnvironmentSyncService;
       const hostEnvironment = yield* HostProcess.Environment;
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
@@ -2459,6 +2461,14 @@ export const layerServerConfigWsRpc = (options: {
           Effect.map(serverSettings.getSettings, (settings) =>
             ServerSettings.redactServerSettingsForClient(settings, settingsClient),
           ),
+        [WS_METHODS.environmentSyncGetStatus]: (_input) => environmentSync.getStatus,
+        [WS_METHODS.environmentSyncSetRole]: (input) => environmentSync.setRole(input),
+        [WS_METHODS.environmentSyncGetManifest]: (_input) => environmentSync.buildManifest,
+        [WS_METHODS.environmentSyncApplyManifest]: (input) =>
+          environmentSync.applyManifest(input.manifest),
+        [WS_METHODS.environmentSyncSetAutoSync]: (input) =>
+          environmentSync.setAutoSync(input.enabled),
+        [WS_METHODS.environmentSyncSetAppearance]: (input) => environmentSync.setAppearance(input),
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({
@@ -3351,12 +3361,16 @@ const layerWsRpc = (
     }),
     layerServerLifecycleAndTelemetryWsRpc(currentSession.sessionId),
     layerAuthAccessWsRpc(currentSession.sessionId),
+    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerOrchestrationReadWsRpc,
+    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerOrchestrationDispatchWsRpc({
       currentSession,
       clientAnalyticsProps,
     }),
+    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerVcsStatusAndWorkspaceWsRpc,
+    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerTerminalWsRpc,
     Layer.effectContext(
       Effect.gen(function* () {
