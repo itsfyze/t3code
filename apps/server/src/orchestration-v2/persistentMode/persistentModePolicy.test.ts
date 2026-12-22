@@ -522,4 +522,89 @@ describe("persistentModePolicy", () => {
       }),
     ).toBe(false);
   });
+  it("covers restart recovery, stale callbacks, duplicate-completion guard inputs, user priority, and duration guardrails", async () => {
+    const {
+      isStalePersistentCallback,
+      shouldPreemptPersistentRunForUserMessage,
+      shouldRecoverSessionAsPaused,
+      isRuntimeLimitReached,
+      decidePersistentTurnAction,
+    } = await import("./persistentModePolicy.ts");
+    // restart recovery: active session becomes paused on restart
+    expect(shouldRecoverSessionAsPaused(makeSession({ status: "continuing" }))).toBe(true);
+    expect(shouldRecoverSessionAsPaused(makeSession({ status: "waiting_for_approval" }))).toBe(
+      true,
+    );
+
+    // cancellation race / stale callback
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: true,
+        sessionGeneration: 5,
+        expectedGeneration: 4,
+        sessionStatus: "continuing",
+        expectedIteration: 2,
+        sessionIteration: 2,
+      }),
+    ).toBe(true);
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: true,
+        sessionGeneration: 5,
+        expectedGeneration: 5,
+        sessionStatus: "cancelled",
+        expectedIteration: 2,
+        sessionIteration: 2,
+      }),
+    ).toBe(true);
+
+    // duplicate completion event / stale run: different iteration means stale
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: true,
+        sessionGeneration: 2,
+        expectedGeneration: 2,
+        sessionStatus: "continuing",
+        expectedIteration: 1,
+        sessionIteration: 2,
+      }),
+    ).toBe(true);
+
+    // user-message priority
+    expect(
+      shouldPreemptPersistentRunForUserMessage({
+        sessionEnabled: true,
+        sessionStatus: "continuing",
+        incomingRunId: "run-new-user",
+        trackedRunId: "run-old-cont",
+      }),
+    ).toBe(true);
+
+    // duration guardrail
+    const limited = makeSession({
+      config: { ...makeSession().config, enabled: true, maxRuntimeMs: 1000 },
+      activeElapsedMs: 1000,
+      activeStartedAt: null,
+    });
+    expect(isRuntimeLimitReached(limited, Date.parse("2026-12-20T12:00:00.000Z"))).toBe(true);
+    expect(
+      decidePersistentTurnAction({
+        outcome: {
+          signal: "continue",
+          updatedPlan: [],
+          blockerReason: null,
+          verificationSummary: null,
+          summary: "x",
+          statusSource: "xml_tag",
+          malformedStatus: false,
+        },
+        hasIndependentWork: true,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: true,
+        stagnated: false,
+      }).action,
+    ).toBe("runtime_limit_reached");
+  });
 });
