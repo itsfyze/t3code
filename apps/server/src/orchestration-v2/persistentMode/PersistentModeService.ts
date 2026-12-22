@@ -1270,12 +1270,42 @@ export const make = Effect.gen(function* () {
             endReason: outcome.blockerReason ?? "Unrecoverable blocker reported.",
             lastError: outcome.blockerReason,
             taskBlockers,
+            transitionReason: "blocked_no_independent_work",
             checkpoints: [
               ...baseAfterTurn.checkpoints.slice(-63),
               makeCheckpoint(
                 baseAfterTurn,
                 nowMs,
                 `Blocked: ${outcome.blockerReason ?? "unknown"}`,
+              ),
+            ],
+          });
+          return;
+        }
+
+        if (decision.action === "pause_stalled") {
+          yield* clearTimers(event.threadId);
+          yield* publish({
+            ...baseAfterTurn,
+            status: "paused",
+            pausedAt: now,
+            stagnationCount: Math.max(
+              baseAfterTurn.stagnationCount,
+              session.config.stagnationThreshold,
+            ),
+            recoveryAttempts: (session.recoveryAttempts ?? 0) + 1,
+            lastError:
+              "Paused: no meaningful progress detected; manual review or a new instruction is needed.",
+            transitionReason: "stalled_no_progress",
+            checkpoints: [
+              ...baseAfterTurn.checkpoints.slice(-63),
+              makeCheckpoint(
+                baseAfterTurn,
+                nowMs,
+                "Paused due to stalled progress (no meaningful progress detected).",
+                {
+                  verificationSummary: outcome.verificationSummary,
+                },
               ),
             ],
           });
