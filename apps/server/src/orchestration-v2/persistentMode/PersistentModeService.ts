@@ -350,6 +350,7 @@ export const make = Effect.gen(function* () {
           updatedAt: now,
           completedAt: now,
           endReason: "Maximum active runtime limit reached.",
+          transitionReason: "runtime_limit_reached",
           checkpoints: [
             ...current.checkpoints.slice(-63),
             makeCheckpoint(
@@ -745,6 +746,7 @@ export const make = Effect.gen(function* () {
               pausedAt: null,
               completedAt: now,
               endReason: "Cancelled by user.",
+              transitionReason: "cancelled_by_user",
               updatedAt: now,
               checkpoints: [
                 ...existing.checkpoints.slice(-63),
@@ -963,6 +965,7 @@ export const make = Effect.gen(function* () {
             pausedAt: null,
             completedAt: now,
             endReason: "Execution stopped by user.",
+            transitionReason: "interrupted_by_user",
             updatedAt: now,
             checkpoints: [
               ...session.checkpoints.slice(-63),
@@ -1215,6 +1218,7 @@ export const make = Effect.gen(function* () {
             endReason: outcome.verificationSummary
               ? `Verified complete: ${outcome.verificationSummary}`
               : "Objective completed before maximum runtime limit.",
+            transitionReason: "completed_verified",
             checkpoints: [
               ...baseAfterTurn.checkpoints.slice(-63),
               makeCheckpoint(baseAfterTurn, nowMs, outcome.summary, {
