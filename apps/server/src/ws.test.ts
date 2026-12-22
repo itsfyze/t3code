@@ -124,6 +124,7 @@ import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import * as ServerSettings from "./serverSettings.ts";
+import * as EnvironmentSyncService from "./environmentSync.ts";
 
 import { CodexProviderCapabilities } from "./orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
@@ -477,6 +478,7 @@ const makeLayerConfigSources = () => {
         resolve: () => Effect.succeed([]),
       }),
     ),
+    EnvironmentSyncService.layer,
   ).pipe(Layer.provideMerge(base));
   return Layer.mergeAll(
     SecretResolver.layer,

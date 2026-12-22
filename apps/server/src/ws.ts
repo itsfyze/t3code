@@ -1234,6 +1234,12 @@ const SERVER_CONFIG_WS_RPC_TAGS = [
   WS_METHODS.serverGetConfig,
   WS_METHODS.subscribeServerConfig,
   WS_METHODS.serverGetSettings,
+  WS_METHODS.environmentSyncGetStatus,
+  WS_METHODS.environmentSyncSetRole,
+  WS_METHODS.environmentSyncGetManifest,
+  WS_METHODS.environmentSyncApplyManifest,
+  WS_METHODS.environmentSyncSetAutoSync,
+  WS_METHODS.environmentSyncSetAppearance,
   WS_METHODS.serverUpdateSettings,
   WS_METHODS.serverUpsertKeybinding,
   WS_METHODS.serverRemoveKeybinding,
@@ -2462,7 +2468,14 @@ export const layerServerConfigWsRpc = (options: {
             ServerSettings.redactServerSettingsForClient(settings, settingsClient),
           ),
         [WS_METHODS.environmentSyncGetStatus]: (_input) => environmentSync.getStatus,
-        [WS_METHODS.environmentSyncSetRole]: (input) => environmentSync.setRole(input),
+        [WS_METHODS.environmentSyncSetRole]: (input) =>
+          environmentSync.setRole({
+            role: input.role,
+            ...(input.syncGroupId === undefined ? {} : { syncGroupId: input.syncGroupId }),
+            ...(input.primaryEnvironmentId === undefined
+              ? {}
+              : { primaryEnvironmentId: input.primaryEnvironmentId }),
+          }),
         [WS_METHODS.environmentSyncGetManifest]: (_input) => environmentSync.buildManifest,
         [WS_METHODS.environmentSyncApplyManifest]: (input) =>
           environmentSync.applyManifest(input.manifest),
@@ -3361,16 +3374,12 @@ const layerWsRpc = (
     }),
     layerServerLifecycleAndTelemetryWsRpc(currentSession.sessionId),
     layerAuthAccessWsRpc(currentSession.sessionId),
-    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerOrchestrationReadWsRpc,
-    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerOrchestrationDispatchWsRpc({
       currentSession,
       clientAnalyticsProps,
     }),
-    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerVcsStatusAndWorkspaceWsRpc,
-    // oxlint-disable-next-line effecttsgo/layer-merge-all-with-dependencies -- pre-existing composition
     layerTerminalWsRpc,
     Layer.effectContext(
       Effect.gen(function* () {

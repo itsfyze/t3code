@@ -1234,32 +1234,32 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
 const WsEnvironmentSyncGetStatusRpc = Rpc.make(WS_METHODS.environmentSyncGetStatus, {
   payload: Schema.Struct({}),
   success: EnvironmentSyncStatus,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 const WsEnvironmentSyncSetRoleRpc = Rpc.make(WS_METHODS.environmentSyncSetRole, {
   payload: EnvironmentSyncSetRoleInput,
   success: EnvironmentSyncStatus,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 const WsEnvironmentSyncGetManifestRpc = Rpc.make(WS_METHODS.environmentSyncGetManifest, {
   payload: Schema.Struct({}),
   success: EnvironmentSyncManifest,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 const WsEnvironmentSyncApplyManifestRpc = Rpc.make(WS_METHODS.environmentSyncApplyManifest, {
   payload: Schema.Struct({ manifest: EnvironmentSyncManifest }),
   success: EnvironmentSyncApplyResult,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 const WsEnvironmentSyncSetAutoSyncRpc = Rpc.make(WS_METHODS.environmentSyncSetAutoSync, {
   payload: Schema.Struct({ enabled: Schema.Boolean }),
   success: EnvironmentSyncStatus,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 const WsEnvironmentSyncSetAppearanceRpc = Rpc.make(WS_METHODS.environmentSyncSetAppearance, {
   payload: Schema.Struct({ persistentModeAccentColor: Schema.String }),
   success: EnvironmentSyncStatus,
-  error: EnvironmentAuthorizationError,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
 const WsServerDiscoverSourceControlRpc = Rpc.make(WS_METHODS.serverDiscoverSourceControl, {
