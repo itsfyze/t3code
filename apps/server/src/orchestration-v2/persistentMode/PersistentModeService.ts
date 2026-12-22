@@ -40,6 +40,7 @@ import {
   buildPersistentContinuationPrompt,
   buildPersistentVerificationPrompt,
   compactPersistentContext,
+  decidePersistentTurnAction,
   computeOutputFingerprint,
   computeContinuationFingerprint,
   computeRetryBackoffMs,
@@ -1069,8 +1070,33 @@ export const make = Effect.gen(function* () {
               : (session.taskBlockers ?? []),
         };
 
-        // Runtime limit check against ACTIVE elapsed time.
-        if (isRuntimeLimitReached(baseAfterTurn, nowMs)) {
+        // Centralized turn-end decision (pure) + explicit side effects.
+        const runtimeLimitReachedNow = isRuntimeLimitReached(baseAfterTurn, nowMs);
+        const stagnation = detectStagnation({
+          previousHash: session.lastOutputHash,
+          currentHash: outputHash,
+          previousCompletedCount: previousCompleted,
+          currentCompletedCount: currentCompleted,
+          previousStagnationCount: session.stagnationCount,
+          threshold: session.config.stagnationThreshold,
+        });
+        const hasIndependentWork = baseAfterTurn.plan.some(
+          (item) => item.status === "pending" || item.status === "in_progress",
+        );
+        const decision = decidePersistentTurnAction({
+          outcome,
+          hasIndependentWork,
+          verifyBeforeComplete: baseAfterTurn.config.verifyBeforeComplete,
+          alreadyVerified: session.verified,
+          hasVerificationEvidence:
+            outcome.verificationSummary !== null ||
+            (session.lastVerificationResult !== null &&
+              session.lastVerificationResult !== undefined),
+          runtimeLimitReached: runtimeLimitReachedNow,
+          stagnated: stagnation.stagnated,
+        });
+
+        if (decision.action === "runtime_limit_reached") {
           yield* clearTimers(event.threadId);
           yield* publish({
             ...baseAfterTurn,
@@ -1088,17 +1114,13 @@ export const make = Effect.gen(function* () {
         }
 
         if (outcome.signal === "blocked") {
-          const remainingIndependent = baseAfterTurn.plan.filter(
-            (item) => item.status === "pending" || item.status === "in_progress",
-          );
-          const hasIndependentWork = remainingIndependent.length > 0;
           const taskBlockers = [
             ...new Set([
               ...(baseAfterTurn.taskBlockers ?? []),
               outcome.blockerReason ?? "Unrecoverable blocker reported.",
             ]),
           ];
-          if (hasIndependentWork) {
+          if (decision.action === "continue") {
             const continuingBlocked: PersistentModeSession = {
               ...baseAfterTurn,
               status: "continuing",
@@ -1146,38 +1168,33 @@ export const make = Effect.gen(function* () {
           return;
         }
 
-        if (
-          outcome.signal === "complete" &&
-          (!session.verified || outcome.verificationSummary !== null)
-        ) {
-          // Run verification pass before completing if configured and not yet verified.
-          if (baseAfterTurn.config.verifyBeforeComplete && !session.verified) {
-            const verifying: PersistentModeSession = {
-              ...baseAfterTurn,
-              status: "verifying",
-              verified: true,
-              activeStartedAt: now,
-              checkpoints: [
-                ...baseAfterTurn.checkpoints.slice(-63),
-                makeCheckpoint(
-                  baseAfterTurn,
-                  nowMs,
-                  "Objective reported complete; running verification pass.",
-                ),
-              ],
-            };
-            yield* publish(verifying);
-            yield* scheduleWatchdog(verifying, nowMs);
-            yield* dispatchPrompt(
-              event.threadId,
-              buildPersistentVerificationPrompt(verifying),
-              `verify-${nextIteration}-${nowMs}`,
-              `Verifying persistent mode completion (iteration ${nextIteration + 1})`,
-            );
-            return;
-          }
+        if (decision.action === "verify") {
+          const verifying: PersistentModeSession = {
+            ...baseAfterTurn,
+            status: "verifying",
+            verified: true,
+            activeStartedAt: now,
+            checkpoints: [
+              ...baseAfterTurn.checkpoints.slice(-63),
+              makeCheckpoint(
+                baseAfterTurn,
+                nowMs,
+                "Objective reported complete; running verification pass.",
+              ),
+            ],
+          };
+          yield* publish(verifying);
+          yield* scheduleWatchdog(verifying, nowMs);
+          yield* dispatchPrompt(
+            event.threadId,
+            buildPersistentVerificationPrompt(verifying),
+            `verify-${nextIteration}-${nowMs}`,
+            `Verifying persistent mode completion (iteration ${nextIteration + 1})`,
+          );
+          return;
+        }
 
-          // Completed early or after verification! Stop immediately regardless of remaining limit.
+        if (decision.action === "complete") {
           yield* clearTimers(event.threadId);
           yield* publish({
             ...baseAfterTurn,
@@ -1192,36 +1209,6 @@ export const make = Effect.gen(function* () {
               makeCheckpoint(baseAfterTurn, nowMs, outcome.summary, {
                 verificationSummary: outcome.verificationSummary,
               }),
-            ],
-          });
-          return;
-        }
-
-        // Stagnation detection to prevent unproductive loops.
-        const stagnation = detectStagnation({
-          previousHash: session.lastOutputHash,
-          currentHash: outputHash,
-          previousCompletedCount: previousCompleted,
-          currentCompletedCount: currentCompleted,
-          previousStagnationCount: session.stagnationCount,
-          threshold: session.config.stagnationThreshold,
-        });
-
-        if (stagnation.stagnated) {
-          yield* clearTimers(event.threadId);
-          yield* publish({
-            ...baseAfterTurn,
-            status: "paused",
-            pausedAt: now,
-            stagnationCount: stagnation.stagnationCount,
-            lastError: "Paused due to repeated output with no measurable progress.",
-            checkpoints: [
-              ...baseAfterTurn.checkpoints.slice(-63),
-              makeCheckpoint(
-                baseAfterTurn,
-                nowMs,
-                `Stagnation detected after ${stagnation.stagnationCount} repeated iterations; paused for review.`,
-              ),
             ],
           });
           return;
