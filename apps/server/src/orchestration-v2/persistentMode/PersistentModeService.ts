@@ -680,6 +680,7 @@ export const make = Effect.gen(function* () {
               rateLimitResetAt: null,
               lastError: null,
               stagnationCount: 0,
+              transitionReason: "resumed_by_user",
               updatedAt: now,
             };
             yield* publish(next);
@@ -738,6 +739,7 @@ export const make = Effect.gen(function* () {
               lastError: null,
               completedAt: null,
               endReason: null,
+              transitionReason: "started_by_user",
               updatedAt: now,
             };
             yield* publish(next);
@@ -1343,6 +1345,9 @@ export const make = Effect.gen(function* () {
           recoveryAttempts: repeatedContinuation
             ? (session.recoveryAttempts ?? 0) + 1
             : (session.recoveryAttempts ?? 0),
+          transitionReason: repeatedContinuation
+            ? "recovery_retry_no_progress"
+            : "continuation_queued",
         };
         yield* publish(continuing);
         yield* scheduleWatchdog(continuing, nowMs);
