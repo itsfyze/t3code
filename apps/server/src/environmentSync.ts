@@ -53,6 +53,7 @@ type EnvironmentSyncServiceApi = {
     persistentModeAccentColor: string;
   }) => Effect.Effect<EnvironmentSyncStatus>;
   bumpPrimaryRevision: Effect.Effect<EnvironmentSyncStatus>;
+  startBackground: Effect.Effect<void>;
 };
 
 const make = Effect.gen(function* () {
@@ -253,6 +254,63 @@ const make = Effect.gen(function* () {
       return yield* getStatus;
     });
 
+  const restoreLocalDrift = Effect.gen(function* () {
+    if (state.role !== "remote" || !state.autoSyncEnabled || !state.lastAppliedManifest) return;
+    const status = yield* getStatus;
+    if (status.driftState === "drifted") {
+      yield* applyManifest(state.lastAppliedManifest);
+    }
+  });
+
+  const pullFromPrimary = Effect.gen(function* () {
+    if (state.role !== "remote" || !state.autoSyncEnabled) return;
+    const url = state.primarySyncUrl?.trim();
+    if (!url) return;
+    try {
+      const headers: Record<string, string> = { accept: "application/json" };
+      if (state.primarySyncToken) headers.authorization = `Bearer ${state.primarySyncToken}`;
+      const res = yield* Effect.promise(() =>
+        fetch(url.replace(/\/+$/, "") + "/api/env-sync/manifest", { headers }),
+      );
+      if (!res.ok) {
+        state.lastSyncError = `Primary pull failed (${res.status})`;
+        yield* save();
+        return;
+      }
+      const manifest = (yield* Effect.promise(() => res.json())) as EnvironmentSyncManifest;
+      if (!manifest || typeof manifest !== "object" || !("checksum" in manifest)) return;
+      if (state.checksum !== manifest.checksum || state.driftState !== "in_sync") {
+        yield* applyManifest(manifest);
+      }
+    } catch (error) {
+      state.lastSyncError = error instanceof Error ? error.message : String(error);
+      yield* save();
+    }
+  });
+
+  const tickBackground = Effect.gen(function* () {
+    // Primary: refresh status to bump revision when portable config changed.
+    if (state.role === "primary" && state.autoSyncEnabled) {
+      yield* getStatus;
+      return;
+    }
+    if (state.role === "remote" && state.autoSyncEnabled) {
+      yield* pullFromPrimary;
+      yield* restoreLocalDrift;
+    }
+  });
+
+  const startBackground = Effect.gen(function* () {
+    yield* Effect.forkScoped(
+      Effect.forever(
+        tickBackground.pipe(
+          Effect.catch(() => Effect.void),
+          Effect.zipRight(Effect.sleep("10 seconds")),
+        ),
+      ),
+    );
+  }).pipe(Effect.asVoid);
+
   return {
     getStatus,
     buildManifest,
@@ -261,6 +319,7 @@ const make = Effect.gen(function* () {
     setAutoSync,
     setAppearance,
     bumpPrimaryRevision,
+    startBackground,
   } satisfies EnvironmentSyncServiceApi;
 });
 

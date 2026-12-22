@@ -28,6 +28,10 @@ export type SyncState = {
   autoSyncEnabled: boolean;
   appearance: { persistentModeAccentColor: string };
   lastAppliedManifest: EnvironmentSyncManifest | null;
+  /** Local-only: remote pull source. Never synced. */
+  primarySyncUrl?: string | null;
+  /** Local-only auth token for primarySyncUrl. Never synced. */
+  primarySyncToken?: string | null;
 };
 
 export const DEFAULT_PERSISTENT_MODE_ACCENT_COLOR = "#A78BFA";

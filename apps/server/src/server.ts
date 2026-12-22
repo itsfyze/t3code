@@ -335,6 +335,13 @@ const layerEnvironmentSync = EnvironmentSync.layer.pipe(
   Layer.provideMerge(SqlitePersistence.layerConfig),
 );
 
+const layerEnvironmentSyncWorker = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const svc = yield* EnvironmentSync.EnvironmentSyncService;
+    yield* svc.startBackground;
+  }),
+);
+
 const layerNativeTelemetry = NativeTelemetryClient.layer.pipe(
   Layer.provide(ResourceMonitorBinary.layer),
 );
@@ -1024,7 +1031,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
-    Ws.layer.pipe(Layer.provideMerge(layerEnvironmentSync)),
+    Layer.merge(Ws.layer, layerEnvironmentSyncWorker).pipe(Layer.provideMerge(layerEnvironmentSync)),
     speechStreamRouteLayer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
   ),
