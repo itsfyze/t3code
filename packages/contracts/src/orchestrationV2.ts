@@ -328,6 +328,11 @@ export const OrchestrationV2ProviderTurnTokenUsage = Schema.Struct({
   promptCacheTtlMs: Schema.optional(PositiveInt),
   autoCompactThreshold: Schema.optional(PositiveInt),
   promptCacheExpiresAt: Schema.optional(Schema.String),
+  // Optional cost estimate derived from token usage + pricing registry. Absent when unavailable.
+  estimatedCostUsd: Schema.optional(Schema.Number),
+  costSource: Schema.optional(Schema.Literals(["priced", "provider_reported", "unpriced"])),
+  pricingModel: Schema.optional(Schema.String),
+  pricingVersion: Schema.optional(Schema.String),
   updatedAt: Schema.String,
 });
 export type OrchestrationV2ProviderTurnTokenUsage =

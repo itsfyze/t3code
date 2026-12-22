@@ -21,8 +21,8 @@
 
 - [ ] Per-response cost and accessible breakdown from actual recorded usage
 - [ ] Whole-chat cost across model/provider/account changes
-- [ ] Configurable/versioned provider-specific pricing with provenance
-  - Existing server usage pricing registry exists (`apps/server/src/usage/usagePricing.ts`, LiteLLM-based) and usage dashboard already shows aggregate cost from transcript scans; per-response/per-chat UI wiring not completed.
+- [~] Configurable/versioned provider-specific pricing with provenance
+  - Existing server usage pricing registry exists (`apps/server/src/usage/usagePricing.ts`, LiteLLM-based) and usage dashboard already shows aggregate cost from transcript scans. Added `estimateTurnTokenCostUsd` helper and optional cost fields on `OrchestrationV2ProviderTurnTokenUsage` (`estimatedCostUsd`, `costSource`, `pricingModel`, `pricingVersion`). End-to-end per-response/sidebar/dashboard wiring, durable inference accounting table, dedupe/idempotency, and historical backfill remain incomplete.
 - [ ] Idempotent usage normalization and attribution; missing data remains unknown
 - [ ] Usage dashboard cost summaries and honest historical coverage
 
