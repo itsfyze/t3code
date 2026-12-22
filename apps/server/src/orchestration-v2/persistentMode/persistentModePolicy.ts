@@ -873,6 +873,19 @@ export function appendUserInstruction(
 
 /** Whether a persisted session should be paused (not auto-resumed blindly) on server restart. */
 
+export function shouldPreemptPersistentRunForUserMessage(input: {
+  readonly sessionEnabled: boolean;
+  readonly sessionStatus: string;
+  readonly incomingRunId: string;
+  readonly trackedRunId: string | null;
+}): boolean {
+  if (!input.sessionEnabled) return false;
+  if (isPersistentTerminalStatus(input.sessionStatus as any)) return false;
+  if (input.sessionStatus === "paused" || input.sessionStatus === "waiting_for_approval")
+    return false;
+  if (!input.trackedRunId) return true;
+  return input.trackedRunId !== input.incomingRunId;
+}
 export function isStalePersistentCallback(input: {
   readonly sessionEnabled: boolean;
   readonly sessionGeneration: number;

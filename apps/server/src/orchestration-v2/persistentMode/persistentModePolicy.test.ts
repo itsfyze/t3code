@@ -487,4 +487,39 @@ describe("persistentModePolicy", () => {
       }),
     ).toBe(false);
   });
+  it("preempts stale persistence for new user runs", async () => {
+    const { shouldPreemptPersistentRunForUserMessage } = await import("./persistentModePolicy.ts");
+    expect(
+      shouldPreemptPersistentRunForUserMessage({
+        sessionEnabled: true,
+        sessionStatus: "continuing",
+        incomingRunId: "r2",
+        trackedRunId: "r1",
+      }),
+    ).toBe(true);
+    expect(
+      shouldPreemptPersistentRunForUserMessage({
+        sessionEnabled: true,
+        sessionStatus: "running",
+        incomingRunId: "r1",
+        trackedRunId: "r1",
+      }),
+    ).toBe(false);
+    expect(
+      shouldPreemptPersistentRunForUserMessage({
+        sessionEnabled: false,
+        sessionStatus: "continuing",
+        incomingRunId: "r2",
+        trackedRunId: "r1",
+      }),
+    ).toBe(false);
+    expect(
+      shouldPreemptPersistentRunForUserMessage({
+        sessionEnabled: true,
+        sessionStatus: "paused",
+        incomingRunId: "r2",
+        trackedRunId: "r1",
+      }),
+    ).toBe(false);
+  });
 });
