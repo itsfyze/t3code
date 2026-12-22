@@ -438,4 +438,53 @@ describe("persistentModePolicy", () => {
       }),
     ).toBe(false);
   });
+  it("detects stale callbacks and generation mismatches", async () => {
+    const { isStalePersistentCallback } = await import("./persistentModePolicy.ts");
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: true,
+        sessionGeneration: 2,
+        expectedGeneration: 1,
+        sessionStatus: "continuing",
+        expectedIteration: 3,
+        sessionIteration: 3,
+      }),
+    ).toBe(true);
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: false,
+        sessionGeneration: 1,
+        expectedGeneration: 1,
+        sessionStatus: "continuing",
+      }),
+    ).toBe(true);
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: true,
+        sessionGeneration: 1,
+        expectedGeneration: 1,
+        sessionStatus: "paused",
+      }),
+    ).toBe(true);
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: true,
+        sessionGeneration: 1,
+        expectedGeneration: 1,
+        sessionStatus: "continuing",
+        expectedIteration: 2,
+        sessionIteration: 3,
+      }),
+    ).toBe(true);
+    expect(
+      isStalePersistentCallback({
+        sessionEnabled: true,
+        sessionGeneration: 1,
+        expectedGeneration: 1,
+        sessionStatus: "continuing",
+        expectedIteration: 3,
+        sessionIteration: 3,
+      }),
+    ).toBe(false);
+  });
 });

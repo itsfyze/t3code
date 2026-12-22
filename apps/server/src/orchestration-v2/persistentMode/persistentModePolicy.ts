@@ -872,6 +872,34 @@ export function appendUserInstruction(
 }
 
 /** Whether a persisted session should be paused (not auto-resumed blindly) on server restart. */
+
+export function isStalePersistentCallback(input: {
+  readonly sessionEnabled: boolean;
+  readonly sessionGeneration: number;
+  readonly expectedGeneration: number;
+  readonly sessionStatus: string;
+  readonly expectedIteration?: number;
+  readonly sessionIteration?: number;
+}): boolean {
+  if (!input.sessionEnabled) return true;
+  if (input.sessionGeneration !== input.expectedGeneration) return true;
+  if (
+    input.sessionStatus === "paused" ||
+    input.sessionStatus === "cancelled" ||
+    input.sessionStatus === "completed" ||
+    input.sessionStatus === "failed" ||
+    input.sessionStatus === "runtime_limit_reached" ||
+    input.sessionStatus === "idle"
+  )
+    return true;
+  if (
+    input.expectedIteration !== undefined &&
+    input.sessionIteration !== undefined &&
+    input.expectedIteration !== input.sessionIteration
+  )
+    return true;
+  return false;
+}
 export function shouldRecoverSessionAsPaused(session: PersistentModeSession): boolean {
   return (
     session.config.enabled &&
