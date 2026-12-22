@@ -63,15 +63,31 @@ it.layer(testLayer)("Persistent Mode controls", (it) => {
       assert.equal(cancelled.status, "cancelled");
       assert.equal(cancelled.transitionReason, "cancelled_by_user");
 
+      // Goal revision while enabled should reset plan/fingerprint and bump revision/generation.
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        objective: "Goal B",
+        acceptanceCriteria: ["done"],
+      });
+      const revised = yield* service.get(threadId);
+      assert.equal(revised?.objective, "Goal B");
+      assert.equal((revised?.goalRevision ?? 0) > 0, true);
+      assert.equal(revised?.plan.length, 0);
+      assert.equal(revised?.continuationFingerprint, null);
+
       yield* service.configure({
         threadId,
         enabled: false,
         preset: "unlimited",
-        objective: "Goal A",
+        objective: "Goal B",
         acceptanceCriteria: ["done"],
       });
       const disabled = yield* service.get(threadId);
       assert.equal(disabled?.config.enabled, false);
+      assert.equal(disabled?.status, "paused");
+      assert.equal(disabled?.transitionReason, "disabled_by_user");
       assert.equal(disabled?.continuationFingerprint, null);
     }),
   );
