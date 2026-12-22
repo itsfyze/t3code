@@ -98,4 +98,133 @@ it.layer(testLayer)("Persistent Mode watchdog", (it) => {
       );
     }),
   );
+
+  it.effect("disable interrupts active run and prevents stale continuation dispatch", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projection = yield* ProjectionStore.ProjectionStoreV2;
+      const service = yield* PersistentModeService.PersistentModeService;
+      const threadId = ThreadId.make("thread:persistent-mode-disable");
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        objective: "Do the work",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("persistent-mode:disable:thread-create"),
+        threadId,
+        projectId: ProjectId.make("project:persistent-mode"),
+        title: "Persistent Mode disable test",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("persistent-mode:disable:user-send"),
+        messageId: MessageId.make("persistent-mode:disable:user-message"),
+        threadId,
+        text: "Start task",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* TestClock.adjust(0);
+      const started = yield* service.get(threadId);
+      assert.equal(started?.status, "running");
+
+      yield* service.configure({
+        threadId,
+        enabled: false,
+        preset: "unlimited",
+        objective: "Do the work",
+      });
+      yield* TestClock.adjust(0);
+      const disabled = yield* service.get(threadId);
+      assert.equal(disabled?.config.enabled, false);
+      assert.equal(disabled?.status === "running", false);
+      assert.equal(disabled?.status === "continuing", false);
+
+      const runs = (yield* projection.getThreadRecords(threadId, ["runs"])).runs;
+      assert.equal(runs.length >= 1, true);
+      assert.equal(
+        runs.some((run) => run.status === "interrupted" || run.status === "cancelled"),
+        true,
+      );
+
+      // No stale continuation should be dispatched after disable.
+      yield* TestClock.adjust("5 minutes");
+      const runsAfter = (yield* projection.getThreadRecords(threadId, ["runs"])).runs;
+      const continuationRuns = runsAfter.filter((run) =>
+        run.userMessageId.startsWith(`message:persistent-continue:${threadId}:`),
+      );
+      assert.equal(continuationRuns.length, 0);
+    }),
+  );
+
+  it.effect("goal revision interrupts active run and resets stale plan/progress", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projection = yield* ProjectionStore.ProjectionStoreV2;
+      const service = yield* PersistentModeService.PersistentModeService;
+      const threadId = ThreadId.make("thread:persistent-mode-revision");
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        objective: "Original objective",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("persistent-mode:revision:thread-create"),
+        threadId,
+        projectId: ProjectId.make("project:persistent-mode"),
+        title: "Persistent Mode revision test",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("persistent-mode:revision:user-send"),
+        messageId: MessageId.make("persistent-mode:revision:user-message"),
+        threadId,
+        text: "Original objective",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* TestClock.adjust(0);
+      assert.equal((yield* service.get(threadId))?.status, "running");
+
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        objective: "Revised objective",
+      });
+      yield* TestClock.adjust(0);
+      const revised = yield* service.get(threadId);
+      assert.equal(revised?.objective, "Revised objective");
+      assert.equal(revised?.plan.length, 0);
+      assert.equal(revised?.continuationFingerprint, null);
+      const runs = (yield* projection.getThreadRecords(threadId, ["runs"])).runs;
+      assert.equal(
+        runs.some((run) => run.status === "interrupted" || run.status === "cancelled"),
+        true,
+      );
+    }),
+  );
 });
