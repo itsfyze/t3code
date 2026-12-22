@@ -639,6 +639,12 @@ export function buildPersistentContinuationPrompt(session: PersistentModeSession
   if (session.lastError) {
     lines.push("", `Previous error/blocker to address: ${session.lastError}`);
   }
+  if (session.config.verifyCommand) {
+    lines.push(
+      "",
+      `Configured verification command (run via normal approved execution when appropriate): ${session.config.verifyCommand}`,
+    );
+  }
   if (session.userInstructions.length > 0) {
     lines.push("", "Additional user instructions:");
     for (const inst of session.userInstructions.slice(-6)) {
@@ -677,6 +683,12 @@ export function buildPersistentVerificationPrompt(session: PersistentModeSession
     for (const inst of session.userInstructions.slice(-6)) {
       lines.push(`- ${inst}`);
     }
+  }
+  if (session.config.verifyCommand) {
+    lines.push(
+      "",
+      `Configured verification command (must be run through normal approved execution before claiming DONE): ${session.config.verifyCommand}`,
+    );
   }
   lines.push(
     "",

@@ -146,6 +146,7 @@ export const PersistentModeConfig = Schema.Struct({
   autoCompact: Schema.Boolean,
   maxConsecutiveFailures: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
   stagnationThreshold: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
+  verifyCommand: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type PersistentModeConfig = typeof PersistentModeConfig.Type;
 
@@ -158,6 +159,7 @@ export const DEFAULT_PERSISTENT_MODE_CONFIG: PersistentModeConfig = {
   autoCompact: true,
   maxConsecutiveFailures: 3,
   stagnationThreshold: 3,
+  verifyCommand: null,
 };
 
 export const PersistentModeSession = Schema.Struct({
@@ -220,6 +222,7 @@ export const PersistentModeConfigureInput = Schema.Struct({
   acceptanceCriteria: Schema.optional(Schema.Array(Schema.String)),
   verifyBeforeComplete: Schema.optional(Schema.Boolean),
   autoCompact: Schema.optional(Schema.Boolean),
+  verifyCommand: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type PersistentModeConfigureInput = typeof PersistentModeConfigureInput.Type;
 

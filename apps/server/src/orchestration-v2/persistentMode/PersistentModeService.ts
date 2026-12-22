@@ -29,6 +29,7 @@ import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 
 import { forkParked } from "../../serverActivation.ts";
+
 import * as Orchestrator from "../Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "../ProjectionStore.ts";
@@ -457,6 +458,8 @@ export const make = Effect.gen(function* () {
           maxRuntimeMs,
           verifyBeforeComplete: input.verifyBeforeComplete ?? base.config.verifyBeforeComplete,
           autoCompact: input.autoCompact ?? base.config.autoCompact,
+          verifyCommand:
+            input.verifyCommand !== undefined ? input.verifyCommand : base.config.verifyCommand,
         };
         const reset = !input.enabled || !base.config.enabled;
         const state = reset ? makeDefaultSession(input.threadId, nowMs) : base;
@@ -1039,6 +1042,7 @@ export const make = Effect.gen(function* () {
         ).length;
         const outputHash = computeOutputFingerprint(assistantText);
 
+        const madePlanProgress = currentCompleted > previousCompleted;
         const baseAfterTurn: PersistentModeSession = {
           ...session,
           objective,
@@ -1047,10 +1051,22 @@ export const make = Effect.gen(function* () {
           activeElapsedMs: frozen.activeElapsedMs,
           activeStartedAt: null,
           consecutiveFailures: 0,
-          lastError: null,
+          lastError: outcome.malformedStatus
+            ? "Malformed persistence status tag; continuing safely."
+            : null,
           lastRunId: null,
           lastOutputHash: outputHash,
           updatedAt: now,
+          lastVerificationResult:
+            outcome.verificationSummary ?? session.lastVerificationResult ?? null,
+          lastProgressAt:
+            madePlanProgress || outputHash !== session.lastOutputHash
+              ? now
+              : (session.lastProgressAt ?? null),
+          taskBlockers:
+            outcome.signal === "blocked" && outcome.blockerReason
+              ? [outcome.blockerReason]
+              : (session.taskBlockers ?? []),
         };
 
         // Runtime limit check against ACTIVE elapsed time.
@@ -1072,6 +1088,44 @@ export const make = Effect.gen(function* () {
         }
 
         if (outcome.signal === "blocked") {
+          const remainingIndependent = baseAfterTurn.plan.filter(
+            (item) => item.status === "pending" || item.status === "in_progress",
+          );
+          const hasIndependentWork = remainingIndependent.length > 0;
+          const taskBlockers = [
+            ...new Set([
+              ...(baseAfterTurn.taskBlockers ?? []),
+              outcome.blockerReason ?? "Unrecoverable blocker reported.",
+            ]),
+          ];
+          if (hasIndependentWork) {
+            const continuingBlocked: PersistentModeSession = {
+              ...baseAfterTurn,
+              status: "continuing",
+              verified: false,
+              activeStartedAt: now,
+              lastError: outcome.blockerReason,
+              taskBlockers,
+              recoveryAttempts: (session.recoveryAttempts ?? 0) + 1,
+              checkpoints: [
+                ...baseAfterTurn.checkpoints.slice(-63),
+                makeCheckpoint(
+                  baseAfterTurn,
+                  nowMs,
+                  `Task blocked; continuing independent work: ${outcome.blockerReason ?? "unknown"}`,
+                ),
+              ],
+            };
+            yield* publish(continuingBlocked);
+            yield* scheduleWatchdog(continuingBlocked, nowMs);
+            yield* dispatchPrompt(
+              event.threadId,
+              buildPersistentContinuationPrompt(continuingBlocked),
+              `blocked-continue-${nextIteration}-${nowMs}`,
+              `Task blocked; continue independent work (iteration ${nextIteration + 1})`,
+            );
+            return;
+          }
           yield* clearTimers(event.threadId);
           yield* publish({
             ...baseAfterTurn,
@@ -1079,6 +1133,7 @@ export const make = Effect.gen(function* () {
             completedAt: now,
             endReason: outcome.blockerReason ?? "Unrecoverable blocker reported.",
             lastError: outcome.blockerReason,
+            taskBlockers,
             checkpoints: [
               ...baseAfterTurn.checkpoints.slice(-63),
               makeCheckpoint(
