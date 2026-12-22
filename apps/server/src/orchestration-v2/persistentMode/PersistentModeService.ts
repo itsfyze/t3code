@@ -318,10 +318,14 @@ export const make = Effect.gen(function* () {
     text: string,
     key: string,
     reason: string,
+    expectedGeneration?: number,
   ) {
     const current = yield* store.get(threadId);
     if (!current) return;
     if (!current.config.enabled) return;
+    if (expectedGeneration !== undefined && (current.generation ?? 0) !== expectedGeneration)
+      return;
+    if (isPersistentTerminalStatus(current.status) || current.status === "paused") return;
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     const meta = `<!-- persistence:origin=persistence session=${current.persistenceSessionId ?? "unknown"} iteration=${current.iteration} generation=${current.generation ?? 0} goalRevision=${current.goalRevision ?? 0} reason=${reason.replace(/[^a-zA-Z0-9_.:-]/g, "_")} ts=${nowMs} -->`;
     const taggedText = `${meta}\n${text}`;
@@ -489,6 +493,7 @@ export const make = Effect.gen(function* () {
                 buildPersistentContinuationPrompt(next),
                 `retry-${next.iteration}-${nowMs}`,
                 `Retrying persistent iteration ${next.iteration + 1}`,
+                next.generation ?? 0,
               );
             }),
           ),
@@ -726,6 +731,7 @@ export const make = Effect.gen(function* () {
               buildPersistentContinuationPrompt(next),
               `resume-${next.iteration}-${nowMs}`,
               `Resuming persistent mode iteration ${next.iteration + 1}`,
+              next.generation ?? 0,
             );
             return next;
           }
@@ -805,6 +811,7 @@ export const make = Effect.gen(function* () {
                 buildPersistentContinuationPrompt(continuation),
                 `start-${continuation.iteration}-${nowMs}`,
                 `Starting persistent mode iteration ${continuation.iteration + 1}`,
+                continuation.generation ?? 0,
               );
               return (yield* store.get(input.threadId)) ?? continuation;
             }
@@ -1296,6 +1303,7 @@ export const make = Effect.gen(function* () {
               buildPersistentContinuationPrompt(continuingBlocked),
               `blocked-continue-${nextIteration}-${nowMs}`,
               `Task blocked; continue independent work (iteration ${nextIteration + 1})`,
+              continuingBlocked.generation ?? 0,
             );
             return;
           }
@@ -1372,6 +1380,7 @@ export const make = Effect.gen(function* () {
             buildPersistentVerificationPrompt(verifying),
             `verify-${nextIteration}-${nowMs}`,
             `Verifying persistent mode completion (iteration ${nextIteration + 1})`,
+            verifying.generation ?? 0,
           );
           return;
         }
@@ -1468,6 +1477,7 @@ export const make = Effect.gen(function* () {
           buildPersistentContinuationPrompt(continuing),
           `iter-${nextIteration}-${nowMs}`,
           `Continuing persistent mode (iteration ${nextIteration + 1})`,
+          continuing.generation ?? 0,
         );
       }),
     );
