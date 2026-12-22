@@ -979,6 +979,7 @@ export const make = Effect.gen(function* () {
             const message = records.value.messages.find((item) => item.id === run.userMessageId);
             if (message?.role !== "user" || message.createdBy !== "user" || !message.text.trim())
               return;
+            yield* clearTimers(event.threadId);
             // fall through to normal start/preemption path by treating as idle-like resume
             session = {
               ...session,
@@ -987,6 +988,7 @@ export const make = Effect.gen(function* () {
               activeStartedAt: null,
               lastRunId: null,
               endReason: null,
+              generation: (session.generation ?? 0) + 1,
               transitionReason: "resumed_by_new_user_message",
             };
           }
