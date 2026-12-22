@@ -333,6 +333,7 @@ const layerServerSettings = ServerSettings.layer.pipe(
 const layerEnvironmentSync = EnvironmentSync.layer.pipe(
   Layer.provideMerge(layerServerSettings),
   Layer.provideMerge(SqlitePersistence.layerConfig),
+  Layer.provide(FetchHttpClient.layer),
 );
 
 const layerEnvironmentSyncWorker = Layer.effectDiscard(
@@ -1031,7 +1032,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
-    Layer.merge(Ws.layer, layerEnvironmentSyncWorker).pipe(Layer.provideMerge(layerEnvironmentSync)),
+    Layer.merge(Ws.layer, layerEnvironmentSyncWorker),
     speechStreamRouteLayer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
   ),
@@ -1521,5 +1522,6 @@ export const runServer = Layer.launch(
   // For the layers above whose spawner requirement is not met by one of them.
   layerMakeServer.pipe(
     Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
+    Layer.provideMerge(layerEnvironmentSync),
   ),
 );

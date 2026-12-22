@@ -478,7 +478,7 @@ const makeLayerConfigSources = () => {
         resolve: () => Effect.succeed([]),
       }),
     ),
-    EnvironmentSyncService.layer,
+    EnvironmentSyncService.layer.pipe(Layer.provide(FetchHttpClient.layer)),
   ).pipe(Layer.provideMerge(base));
   return Layer.mergeAll(
     SecretResolver.layer,

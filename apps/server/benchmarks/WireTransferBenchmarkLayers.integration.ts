@@ -54,6 +54,7 @@ import * as DirectEndpoints from "../src/environment/DirectEndpoints.ts";
 import * as RemoteOpenTargets from "../src/environment/RemoteOpenTargets.ts";
 import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
 import * as EnvironmentTheme from "../src/environmentTheme.ts";
+import * as EnvironmentSync from "../src/environmentSync.ts";
 import * as HomeWidgets from "../src/homeWidgets.ts";
 import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
 import * as Keybindings from "../src/keybindings.ts";
@@ -775,6 +776,29 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   ).pipe(Layer.provideMerge(stageProjectsAndWorkspaces));
 
   return Layer.mergeAll(
+    Layer.succeed(
+      EnvironmentSync.EnvironmentSyncService,
+      EnvironmentSync.EnvironmentSyncService.of({
+        getStatus: Effect.die("Environment Sync RPCs are not exercised in the wire benchmark"),
+        buildManifest: Effect.die("Environment Sync RPCs are not exercised in the wire benchmark"),
+        setRole: Effect.fn("EnvironmentSync.EnvironmentSyncService.setRole")(() =>
+          Effect.die("Environment Sync RPCs are not exercised in the wire benchmark"),
+        ),
+        applyManifest: Effect.fn("EnvironmentSync.EnvironmentSyncService.applyManifest")(() =>
+          Effect.die("Environment Sync RPCs are not exercised in the wire benchmark"),
+        ),
+        setAutoSync: Effect.fn("EnvironmentSync.EnvironmentSyncService.setAutoSync")(() =>
+          Effect.die("Environment Sync RPCs are not exercised in the wire benchmark"),
+        ),
+        setAppearance: Effect.fn("EnvironmentSync.EnvironmentSyncService.setAppearance")(() =>
+          Effect.die("Environment Sync RPCs are not exercised in the wire benchmark"),
+        ),
+        bumpPrimaryRevision: Effect.die(
+          "Environment Sync RPCs are not exercised in the wire benchmark",
+        ),
+        startBackground: Effect.void,
+      }),
+    ),
     ThreadLaunchService.layer,
     layerThreadWorktreeRestore,
     VcsStatusBroadcaster.layer.pipe(
