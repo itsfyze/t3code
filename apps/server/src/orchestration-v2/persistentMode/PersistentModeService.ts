@@ -1030,6 +1030,9 @@ export const make = Effect.gen(function* () {
                 : compatibility.notes,
               providerCompatibility: compatibility,
               updatedAt: now,
+              transitionReason: compatibility.supportsContinuation
+                ? "provider_changed_paused"
+                : "provider_incompatible_paused",
             });
             return;
           }
