@@ -856,6 +856,7 @@ export const make = Effect.gen(function* () {
           session.threadId,
           Effect.gen(function* () {
             // Do not charge offline/restart downtime against active working time.
+            yield* clearTimers(session.threadId);
             const next: PersistentModeSession = {
               ...session,
               status: "paused",
@@ -863,6 +864,7 @@ export const make = Effect.gen(function* () {
               pausedAt: now,
               updatedAt: now,
               endReason: null,
+              transitionReason: "recovered_after_restart",
               checkpoints: [
                 ...session.checkpoints.slice(-63),
                 makeCheckpoint(
