@@ -171,6 +171,67 @@ export const UsageAccessRequest = Schema.Struct({
 });
 export type UsageAccessRequest = typeof UsageAccessRequest.Type;
 
+export const DurableUsageCostSource = Schema.Literals([
+  "priced",
+  "provider_reported",
+  "unpriced",
+  "unknown",
+]);
+export type DurableUsageCostSource = typeof DurableUsageCostSource.Type;
+
+export const DurableUsageTotals = Schema.Struct({
+  inputTokens: NonNegativeInt,
+  outputTokens: NonNegativeInt,
+  totalTokens: NonNegativeInt,
+  estimatedCostUsd: Schema.Number,
+  actualReportedCostUsd: Schema.Number,
+  recordCount: NonNegativeInt,
+  hasEstimatedCost: Schema.Boolean,
+  hasActualReportedCost: Schema.Boolean,
+  hasUnknownPricing: Schema.Boolean,
+  incompleteRecords: NonNegativeInt,
+});
+export type DurableUsageTotals = typeof DurableUsageTotals.Type;
+
+export const DurableUsageBreakdown = Schema.Struct({
+  key: TrimmedNonEmptyString,
+  ...DurableUsageTotals.fields,
+});
+export type DurableUsageBreakdown = typeof DurableUsageBreakdown.Type;
+
+export const DurableUsageWindow = Schema.Struct({
+  totals: DurableUsageTotals,
+  byProvider: ForwardCompatibleArray(DurableUsageBreakdown),
+  byModel: ForwardCompatibleArray(DurableUsageBreakdown),
+  byAccount: ForwardCompatibleArray(DurableUsageBreakdown),
+  byEnvironment: ForwardCompatibleArray(DurableUsageBreakdown),
+  persistentMode: Schema.Struct({
+    persistent: DurableUsageTotals,
+    normal: DurableUsageTotals,
+    unknown: DurableUsageTotals,
+  }),
+});
+export type DurableUsageWindow = typeof DurableUsageWindow.Type;
+
+export const DurableInferenceAccounting = Schema.Struct({
+  source: Schema.Literal("projection_provider_turns"),
+  windows: Schema.Struct({
+    today: DurableUsageWindow,
+    last7Days: DurableUsageWindow,
+    last30Days: DurableUsageWindow,
+    allTime: DurableUsageWindow,
+  }),
+  dataCompleteness: Schema.Struct({
+    totalRecords: NonNegativeInt,
+    recordsWithEstimatedCost: NonNegativeInt,
+    recordsWithActualReportedCost: NonNegativeInt,
+    recordsWithUnknownCost: NonNegativeInt,
+    recordsWithIncompleteUsage: NonNegativeInt,
+    pricingSnapshotRecords: NonNegativeInt,
+  }),
+});
+export type DurableInferenceAccounting = typeof DurableInferenceAccounting.Type;
+
 export const UsageSummary = Schema.Struct({
   contractVersion: Schema.Number,
   readAt: Schema.String,
@@ -189,6 +250,8 @@ export const UsageSummary = Schema.Struct({
   revision: Schema.optional(TrimmedNonEmptyString),
   /** True when `ifRevision` matched `revision`; `buckets` is empty and the caller reuses cached buckets. */
   notModified: Schema.optional(Schema.Literal(true)),
+  /** Durable inference accounting from provider-turn storage; absent on older servers. */
+  durableInference: Schema.optional(DurableInferenceAccounting),
 });
 export type UsageSummary = typeof UsageSummary.Type;
 

@@ -587,6 +587,10 @@ export function UsagePage() {
                 refreshingUsage={refreshingUsage}
                 showChatGptSharing={showChatGptSharing}
                 onSelectModel={selectUsageModel}
+                durableInference={
+                  shown.environments.find((e) => e.summary?.durableInference)?.summary
+                    ?.durableInference ?? null
+                }
               />
             )}
           </WorkspacePageContainer>
@@ -622,6 +626,126 @@ export function UsagePage() {
   );
 }
 
+function DurableInferenceSection({
+  accounting,
+}: {
+  readonly accounting: import("@t3tools/contracts").DurableInferenceAccounting;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const windows = [
+    { key: "today", label: gt`Today`, value: accounting.windows.today },
+    { key: "7d", label: gt`Last 7 days`, value: accounting.windows.last7Days },
+    { key: "30d", label: gt`Last 30 days`, value: accounting.windows.last30Days },
+    { key: "all", label: gt`All time`, value: accounting.windows.allTime },
+  ] as const;
+  const fmtMoney = (v: number, has: boolean, unknown: boolean) => {
+    if (!has && unknown) return gt`Unavailable`;
+    const base = formatUsd(v, locale);
+    return unknown ? gt`${base} (partial)` : base;
+  };
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium text-foreground">{gt`Durable inference accounting`}</h2>
+        <p className="text-xs text-muted-foreground">{gt`Source: provider turn records (durable)`}</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {windows.map((w) => (
+          <div key={w.key} className="rounded-lg border border-border/60 p-3">
+            <p className="text-xs text-muted-foreground">{w.label}</p>
+            <p className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+              {fmtMoney(
+                w.value.totals.estimatedCostUsd,
+                w.value.totals.hasEstimatedCost,
+                w.value.totals.hasUnknownPricing,
+              )}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {gt`Estimated API cost`} · {formatTokens(w.value.totals.totalTokens, locale)}{" "}
+              {gt`tokens`}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {gt`Actual reported charges`}:{" "}
+              {w.value.totals.hasActualReportedCost
+                ? formatUsd(w.value.totals.actualReportedCostUsd, locale)
+                : gt`Unavailable`}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {gt`Records`}: {formatCount(w.value.totals.recordCount, locale)} · {gt`Incomplete`}:{" "}
+              {formatCount(w.value.totals.incompleteRecords, locale)}
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {(
+          [
+            [gt`By provider (all time)`, accounting.windows.allTime.byProvider],
+            [gt`By account (all time)`, accounting.windows.allTime.byAccount],
+            [gt`By model (all time)`, accounting.windows.allTime.byModel],
+            [gt`By environment (all time)`, accounting.windows.allTime.byEnvironment],
+          ] as const
+        ).map(([label, rows]) => (
+          <div key={label} className="rounded-lg border border-border/60 p-3">
+            <p className="text-xs font-medium text-foreground">{label}</p>
+            <div className="mt-2 flex flex-col gap-1">
+              {rows.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{gt`No data`}</p>
+              ) : (
+                rows.slice(0, 6).map((row) => (
+                  <div key={row.key} className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="truncate text-muted-foreground">{row.key}</span>
+                    <span className="shrink-0 tabular-nums text-foreground">
+                      {fmtMoney(row.estimatedCostUsd, row.hasEstimatedCost, row.hasUnknownPricing)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-lg border border-border/60 p-3 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">
+          {gt`Persistent mode vs normal (all time)`}:{" "}
+        </span>
+        {gt`Persistent`}{" "}
+        {fmtMoney(
+          accounting.windows.allTime.persistentMode.persistent.estimatedCostUsd,
+          accounting.windows.allTime.persistentMode.persistent.hasEstimatedCost,
+          accounting.windows.allTime.persistentMode.persistent.hasUnknownPricing,
+        )}
+        {" · "}
+        {gt`Normal`}{" "}
+        {fmtMoney(
+          accounting.windows.allTime.persistentMode.normal.estimatedCostUsd,
+          accounting.windows.allTime.persistentMode.normal.hasEstimatedCost,
+          accounting.windows.allTime.persistentMode.normal.hasUnknownPricing,
+        )}
+        {" · "}
+        {gt`Unknown`}{" "}
+        {fmtMoney(
+          accounting.windows.allTime.persistentMode.unknown.estimatedCostUsd,
+          accounting.windows.allTime.persistentMode.unknown.hasEstimatedCost,
+          accounting.windows.allTime.persistentMode.unknown.hasUnknownPricing,
+        )}
+        {" · "}
+        {gt`Data completeness`}: {formatCount(accounting.dataCompleteness.totalRecords, locale)}{" "}
+        {gt`records`}, {formatCount(accounting.dataCompleteness.recordsWithEstimatedCost, locale)}{" "}
+        {gt`priced`},{" "}
+        {formatCount(accounting.dataCompleteness.recordsWithActualReportedCost, locale)}{" "}
+        {gt`actual reported`},{" "}
+        {formatCount(accounting.dataCompleteness.recordsWithUnknownCost, locale)} {gt`unknown cost`}
+        , {formatCount(accounting.dataCompleteness.recordsWithIncompleteUsage, locale)}{" "}
+        {gt`incomplete usage`},{" "}
+        {formatCount(accounting.dataCompleteness.pricingSnapshotRecords, locale)}{" "}
+        {gt`with pricing snapshot`}.
+      </div>
+    </section>
+  );
+}
+
 function UsageOverview({
   merged,
   shownWindow,
@@ -635,6 +759,7 @@ function UsageOverview({
   refreshingUsage,
   showChatGptSharing,
   onSelectModel,
+  durableInference,
 }: {
   readonly merged: MergedUsage;
   readonly shownWindow: UsageSummaryInput;
@@ -648,6 +773,7 @@ function UsageOverview({
   readonly refreshingUsage: boolean;
   readonly showChatGptSharing: boolean;
   readonly onSelectModel: (key: string) => void;
+  readonly durableInference: import("@t3tools/contracts").DurableInferenceAccounting | null;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -701,6 +827,7 @@ function UsageOverview({
           {message}
         </p>
       ))}
+      {durableInference ? <DurableInferenceSection accounting={durableInference} /> : null}
       <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col gap-1">

@@ -315,6 +315,7 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
+import { readDurableInferenceAccounting } from "./usage/durableUsageDb.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -4413,7 +4414,21 @@ const layerWsRpc = (
           [WS_METHODS.serverGetHostResources]: (_input) => hostResources.read,
           [WS_METHODS.serverGetProcessResourceHistory]: (input) =>
             processResourceMonitor.readHistory(input),
-          [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
+          [WS_METHODS.serverGetUsageSummary]: Effect.fn("ws.serverGetUsageSummary")(
+            function* (input) {
+              const summary = yield* usage.readSummary(input);
+              const durableInference = yield* readDurableInferenceAccounting({
+                timeZone: input.timeZone,
+              }).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("failed to read durable inference accounting", { cause }).pipe(
+                    Effect.as(undefined),
+                  ),
+                ),
+              );
+              return durableInference ? { ...summary, durableInference } : summary;
+            },
+          ),
           [WS_METHODS.serverRefreshUsageRates]: (_input) => usage.refreshRates,
           [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
           [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
