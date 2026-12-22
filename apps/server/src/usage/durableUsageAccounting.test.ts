@@ -132,4 +132,28 @@ describe("durableUsageAccounting", () => {
     const byProvider = aggregateDurableUsageByKey(records, (r) => r.providerName);
     expect(byProvider.map((b) => b.key)).toEqual(["claudeCode", "codex"]);
   });
+  it("preserves stored estimate and separates actual reported charges", () => {
+    const record = normalizeTurnUsageRecord({
+      inferenceId: "turn-a",
+      threadId: "thread-1",
+      providerThreadId: "pthread-1",
+      providerName: "codex",
+      model: "gpt-5.2",
+      turnTokenUsage: {
+        usageStatus: "complete",
+        usageScope: "main_agent",
+        hasSubagents: false,
+        inputTokens: 10,
+        outputTokens: 5,
+        estimatedCostUsd: 0.123,
+        costSource: "priced",
+        pricingVersion: "rates-v1",
+        actualReportedCostUsd: 0.2,
+      } as unknown as import("@t3tools/contracts").TurnTokenUsage,
+      recordedAt: "2026-12-22T00:00:00.000Z",
+    });
+    expect(record?.estimatedCostUsd).toBe(0.123);
+    expect(record?.actualReportedCostUsd).toBe(0.2);
+    expect(record?.pricingVersion).toBe("rates-v1");
+  });
 });

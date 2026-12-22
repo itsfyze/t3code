@@ -66,13 +66,24 @@ export function normalizeTurnUsageRecord(input: {
 }): DurableInferenceUsageRecord | null {
   const usage = input.turnTokenUsage;
   if (!usage) return null;
+  const usageAny = usage as unknown as Record<string, unknown>;
   const model = asString(input.model) ?? usage.models?.[0] ?? null;
   const estimatedCostUsd = asFiniteNumber(usage.estimatedCostUsd);
-  const actualReportedCostUsd = null;
+  // Actual provider-reported charges are separate from API-equivalent estimates.
+  const actualReportedCostUsd =
+    asFiniteNumber(usageAny["actualReportedCostUsd"]) ?? asFiniteNumber(usageAny["actualCostUsd"]);
   const usageStatus =
     usage.usageStatus === "complete" || usage.usageStatus === "partial"
       ? usage.usageStatus
       : "unavailable";
+  const costSource =
+    usage.costSource === "priced" ||
+    usage.costSource === "provider_reported" ||
+    usage.costSource === "unpriced"
+      ? usage.costSource
+      : actualReportedCostUsd !== null
+        ? "provider_reported"
+        : "unknown";
   return {
     inferenceId: input.inferenceId,
     threadId: input.threadId,
@@ -90,12 +101,7 @@ export function normalizeTurnUsageRecord(input: {
     reasoningTokens: asFiniteNumber(usage.reasoningTokens),
     estimatedCostUsd,
     actualReportedCostUsd,
-    costSource:
-      usage.costSource === "priced" ||
-      usage.costSource === "provider_reported" ||
-      usage.costSource === "unpriced"
-        ? usage.costSource
-        : "unknown",
+    costSource,
     pricingModel: asString(usage.pricingModel) ?? model,
     pricingVersion: asString(usage.pricingVersion),
     usageStatus,
