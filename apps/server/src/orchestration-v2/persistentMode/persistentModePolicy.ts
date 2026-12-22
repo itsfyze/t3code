@@ -510,6 +510,49 @@ export function evaluatePersistentTurnOutcome(
   };
 }
 
+export type PersistentLifecyclePhase =
+  | "DISABLED"
+  | "RUNNING"
+  | "EVALUATING"
+  | "VERIFYING"
+  | "CONTINUATION_QUEUED"
+  | "RECOVERING"
+  | "WAITING_FOR_USER"
+  | "WAITING_FOR_PROVIDER"
+  | "BLOCKED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "TIME_LIMIT_REACHED";
+
+/** Explicit V2 lifecycle mapping over existing persisted status values. */
+export function mapPersistentStatusToLifecyclePhase(status: string): PersistentLifecyclePhase {
+  switch (status) {
+    case "idle":
+      return "DISABLED";
+    case "running":
+      return "RUNNING";
+    case "verifying":
+      return "VERIFYING";
+    case "continuing":
+      return "CONTINUATION_QUEUED";
+    case "waiting_for_approval":
+      return "WAITING_FOR_USER";
+    case "rate_limited":
+      return "WAITING_FOR_PROVIDER";
+    case "paused":
+      return "WAITING_FOR_USER";
+    case "completed":
+      return "COMPLETED";
+    case "cancelled":
+      return "CANCELLED";
+    case "failed":
+      return "BLOCKED";
+    case "runtime_limit_reached":
+      return "TIME_LIMIT_REACHED";
+    default:
+      return "BLOCKED";
+  }
+}
 export interface PersistentTurnDecisionInput {
   readonly outcome: PersistentTurnOutcome;
   readonly hasIndependentWork: boolean;

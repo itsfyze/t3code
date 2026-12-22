@@ -364,4 +364,18 @@ describe("persistentModePolicy", () => {
       }).action,
     ).toBe("pause_stalled");
   });
+  it("maps legacy statuses to explicit lifecycle phases", async () => {
+    const { mapPersistentStatusToLifecyclePhase } = await import("./persistentModePolicy.ts");
+    expect(mapPersistentStatusToLifecyclePhase("idle")).toBe("DISABLED");
+    expect(mapPersistentStatusToLifecyclePhase("running")).toBe("RUNNING");
+    expect(mapPersistentStatusToLifecyclePhase("verifying")).toBe("VERIFYING");
+    expect(mapPersistentStatusToLifecyclePhase("continuing")).toBe("CONTINUATION_QUEUED");
+    expect(mapPersistentStatusToLifecyclePhase("waiting_for_approval")).toBe("WAITING_FOR_USER");
+    expect(mapPersistentStatusToLifecyclePhase("rate_limited")).toBe("WAITING_FOR_PROVIDER");
+    expect(mapPersistentStatusToLifecyclePhase("paused")).toBe("WAITING_FOR_USER");
+    expect(mapPersistentStatusToLifecyclePhase("completed")).toBe("COMPLETED");
+    expect(mapPersistentStatusToLifecyclePhase("cancelled")).toBe("CANCELLED");
+    expect(mapPersistentStatusToLifecyclePhase("failed")).toBe("BLOCKED");
+    expect(mapPersistentStatusToLifecyclePhase("runtime_limit_reached")).toBe("TIME_LIMIT_REACHED");
+  });
 });
