@@ -21,3 +21,9 @@ Persistent mode keeps a thread working toward a pinned goal across turns.
 - Native harness continuation is adapter-dependent; where unsupported, T3 falls back to compact state-delta messages.
 - Verification commands are configured as approval-safe intent; T3 does not bypass normal execution approvals.
 - Git/non-Git progress evidence is currently heuristic-based (output/plan/verification changes), not a full workspace diff engine.
+
+## Investigation note (current codebase)
+
+- T3 continuation currently uses orchestrator `message.dispatch` (state-delta prompt) as the portable mechanism.
+- No provider-agnostic transient/native "continue same run without new message" API is exposed in the current orchestration contracts/adapters; provider-specific native resumption should be wired only where an adapter exposes a real capability.
+- Until then, T3 uses compact state-delta continuation, generation-guarded stale-callback suppression, and a one-time deactivation directive on disable.
