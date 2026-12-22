@@ -43,6 +43,7 @@ import {
   decidePersistentTurnAction,
   mapPersistentStatusToLifecyclePhase,
   buildPersistentPlanAnchorMarkdown,
+  hasMeaningfulPersistentProgress,
   computeOutputFingerprint,
   computeContinuationFingerprint,
   computeRetryBackoffMs,
@@ -1057,7 +1058,14 @@ export const make = Effect.gen(function* () {
         ).length;
         const outputHash = computeOutputFingerprint(assistantText);
 
-        const madePlanProgress = currentCompleted > previousCompleted;
+        const meaningfulProgress = hasMeaningfulPersistentProgress({
+          previousOutputHash: session.lastOutputHash,
+          currentOutputHash: outputHash,
+          previousCompletedCount: previousCompleted,
+          currentCompletedCount: currentCompleted,
+          previousVerificationSummary: session.lastVerificationResult ?? null,
+          currentVerificationSummary: outcome.verificationSummary,
+        });
         const baseAfterTurn: PersistentModeSession = {
           ...session,
           objective,
@@ -1074,14 +1082,12 @@ export const make = Effect.gen(function* () {
           updatedAt: now,
           lastVerificationResult:
             outcome.verificationSummary ?? session.lastVerificationResult ?? null,
-          lastProgressAt:
-            madePlanProgress || outputHash !== session.lastOutputHash
-              ? now
-              : (session.lastProgressAt ?? null),
+          lastProgressAt: meaningfulProgress ? now : (session.lastProgressAt ?? null),
           taskBlockers:
             outcome.signal === "blocked" && outcome.blockerReason
               ? [outcome.blockerReason]
               : (session.taskBlockers ?? []),
+          stagnationCount: meaningfulProgress ? 0 : session.stagnationCount,
         };
 
         // Centralized turn-end decision (pure) + explicit side effects.
