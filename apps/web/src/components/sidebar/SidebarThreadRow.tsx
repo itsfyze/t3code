@@ -51,6 +51,7 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CircleDollarSignIcon,
   CircleDotDashedIcon,
   ClockIcon,
   FolderGit2Icon,
@@ -144,7 +145,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadShell, useThreadProjection } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -318,6 +319,86 @@ export function SidebarProviderStack(props: {
   );
 }
 
+function formatUsdCost(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return "n/a";
+  if (value === 0) return "$0.00";
+  if (value < 0.0001) return "<$0.0001";
+  if (value < 0.01) return `~$${value.toFixed(4)}`;
+  if (value < 1) return `~$${value.toFixed(3)}`;
+  return `~$${value.toFixed(2)}`;
+}
+
+function SidebarThreadCostLine({
+  environmentId,
+  threadId,
+}: {
+  environmentId: SidebarThreadSummary["environmentId"];
+  threadId: SidebarThreadSummary["id"];
+}) {
+  const gt = useGT();
+  const thread = useThreadProjection({ environmentId, threadId });
+  const turns = thread?.projection.providerTurns ?? [];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let totalTokens = 0;
+  let costUsd = 0;
+  let hasCost = false;
+  let hasUnknownCost = false;
+  let hasUsage = false;
+
+  for (const turn of turns) {
+    const usage = turn.turnTokenUsage;
+    if (!usage) continue;
+    hasUsage = true;
+    if (typeof usage.inputTokens === "number") inputTokens += usage.inputTokens;
+    if (typeof usage.outputTokens === "number") outputTokens += usage.outputTokens;
+    if (typeof usage.inputTokens === "number" || typeof usage.outputTokens === "number") {
+      totalTokens += (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+    }
+    if (typeof usage.estimatedCostUsd === "number" && Number.isFinite(usage.estimatedCostUsd)) {
+      costUsd += usage.estimatedCostUsd;
+      hasCost = true;
+    } else if (usage.costSource === "unpriced" || usage.usageStatus !== "complete") {
+      hasUnknownCost = true;
+    }
+  }
+
+  if (!hasUsage) return null;
+
+  const costLabel = hasCost
+    ? `${formatUsdCost(costUsd)}${hasUnknownCost ? ` ${gt`(partial)`}` : ""}`
+    : gt`Unknown`;
+
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-2">
+        <CircleDollarSignIcon className="size-3 shrink-0 stroke-muted-foreground" />
+        <div className="min-w-0 truncate text-foreground/75">
+          <span className="text-muted-foreground">{gt`Estimated API cost`}:</span> {costLabel}
+        </div>
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        <ClockIcon className="size-3 shrink-0 stroke-muted-foreground" />
+        <div className="min-w-0 truncate text-foreground/75">
+          <span className="text-muted-foreground">{gt`Tokens`}:</span>{" "}
+          {totalTokens.toLocaleString()}{" "}
+          <span className="text-muted-foreground">
+            ({gt`in`} {inputTokens.toLocaleString()} / {gt`out`} {outputTokens.toLocaleString()})
+          </span>
+        </div>
+      </div>
+      {hasUnknownCost ? (
+        <div className="flex min-w-0 items-start gap-2 text-muted-foreground">
+          <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-current" />
+          <div className="min-w-0 flex-1 wrap-break-word">
+            {gt`Some usage or pricing data is missing; totals may be partial.`}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function SidebarThreadTooltip({
   thread,
   project,
@@ -450,6 +531,7 @@ function SidebarThreadTooltip({
             </div>
           </div>
         ) : null}
+        <SidebarThreadCostLine environmentId={thread.environmentId} threadId={thread.id} />
         {previousProviderNames.length > 0 ? (
           <div className="flex min-w-0 items-center gap-2">
             <ArrowRightLeftIcon className="size-3 shrink-0 stroke-muted-foreground" />
