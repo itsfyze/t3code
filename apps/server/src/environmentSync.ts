@@ -300,9 +300,17 @@ const make = Effect.gen(function* () {
     }
   });
 
-  // Backend-managed sync tick: server-side drift restore/primary refresh (UI-independent) runs
-  // when invoked by server startup/runtime; kept safe to avoid crashing server boot.
-  const startBackground: Effect.Effect<void> = Effect.void;
+  // Backend-managed sync tick (UI-independent): periodic drift restore / primary refresh / optional pull.
+  const startBackground: Effect.Effect<void> = Effect.gen(function* () {
+    yield* Effect.forkDetach(
+      Effect.forever(
+        Effect.gen(function* () {
+          yield* tickBackground.pipe(Effect.catch(() => Effect.void));
+          yield* Effect.sleep(10_000);
+        }),
+      ),
+    );
+  }).pipe(Effect.asVoid, Effect.catch(() => Effect.void));
 
   return {
     getStatus,
