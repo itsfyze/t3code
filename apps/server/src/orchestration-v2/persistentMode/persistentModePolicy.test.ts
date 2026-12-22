@@ -651,4 +651,85 @@ describe("persistentModePolicy", () => {
     });
     expect(a).not.toBe(b);
   });
+  it("requires verification evidence before completion when configured", async () => {
+    const { decidePersistentTurnAction } = await import("./persistentModePolicy.ts");
+    const outcome = {
+      signal: "complete" as const,
+      updatedPlan: [],
+      blockerReason: null,
+      verificationSummary: null,
+      summary: "done",
+      statusSource: "xml_tag" as const,
+      malformedStatus: false,
+    };
+    expect(
+      decidePersistentTurnAction({
+        outcome,
+        hasIndependentWork: false,
+        verifyBeforeComplete: true,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }).action,
+    ).toBe("verify");
+    expect(
+      decidePersistentTurnAction({
+        outcome,
+        hasIndependentWork: false,
+        verifyBeforeComplete: true,
+        alreadyVerified: true,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }).action,
+    ).toBe("verify");
+    expect(
+      decidePersistentTurnAction({
+        outcome: { ...outcome, verificationSummary: "tests passed" },
+        hasIndependentWork: false,
+        verifyBeforeComplete: true,
+        alreadyVerified: true,
+        hasVerificationEvidence: true,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }).action,
+    ).toBe("complete");
+  });
+
+  it("treats malformed/missing terminal status as continue, not completion", async () => {
+    const { decidePersistentTurnAction } = await import("./persistentModePolicy.ts");
+    const malformed = {
+      signal: "continue" as const,
+      updatedPlan: [],
+      blockerReason: null,
+      verificationSummary: null,
+      summary: "x",
+      statusSource: "none" as const,
+      malformedStatus: true,
+    };
+    expect(
+      decidePersistentTurnAction({
+        outcome: malformed,
+        hasIndependentWork: true,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }),
+    ).toEqual({ action: "continue", reason: "malformed_status" });
+    const missing = { ...malformed, malformedStatus: false };
+    expect(
+      decidePersistentTurnAction({
+        outcome: missing,
+        hasIndependentWork: true,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }),
+    ).toEqual({ action: "continue", reason: "missing_terminal_status" });
+  });
 });
