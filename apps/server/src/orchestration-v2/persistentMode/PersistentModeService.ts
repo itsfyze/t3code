@@ -730,6 +730,7 @@ export const make = Effect.gen(function* () {
               transitionReason: "resumed_by_user",
               updatedAt: now,
             };
+            yield* clearTimers(input.threadId);
             yield* publish(next);
             yield* scheduleWatchdog(next, nowMs);
             yield* dispatchPrompt(
