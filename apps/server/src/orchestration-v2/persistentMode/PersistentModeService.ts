@@ -667,6 +667,7 @@ export const make = Effect.gen(function* () {
               activeStartedAt: null,
               pausedAt: now,
               updatedAt: now,
+              transitionReason: "paused_by_user",
               checkpoints: [
                 ...existing.checkpoints.slice(-63),
                 makeCheckpoint(
