@@ -1030,6 +1030,7 @@ export const make = Effect.gen(function* () {
           }
           // New user/prioritized run takes precedence: cancel stale retry continuations.
           yield* FiberMap.remove(retryTimers, event.threadId);
+          yield* FiberMap.remove(watchdogs, event.threadId);
           const goalChangedByRun = Boolean(firstUserText && firstUserText !== session.objective);
           const next: PersistentModeSession = {
             ...session,
