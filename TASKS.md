@@ -25,7 +25,8 @@
   - Sidebar thread hover tooltip now shows aggregated estimated API-equivalent cost and token totals (input/output/total) from provider-turn turnTokenUsage, with partial-data warning when pricing/usage is missing. Still needs mixed-provider/model/account coverage tests, actual-charge separation, and screenshot/DOM verification.
 - [~] Configurable/versioned provider-specific pricing with provenance
   - Existing server usage pricing registry exists (`apps/server/src/usage/usagePricing.ts`, LiteLLM-based) and usage dashboard already shows aggregate cost from transcript scans. Added `estimateTurnTokenCostUsd` helper and optional cost fields on `OrchestrationV2ProviderTurnTokenUsage` (`estimatedCostUsd`, `costSource`, `pricingModel`, `pricingVersion`). End-to-end per-response/sidebar/dashboard wiring, durable inference accounting table, dedupe/idempotency, and historical backfill remain incomplete.
-- [ ] Idempotent usage normalization and attribution; missing data remains unknown
+- [~] Idempotent usage normalization and attribution; missing data remains unknown
+  - Existing provider-turn rows (`orchestration_v2_projection_provider_turns`, keyed by `provider_turn_id`) already durably store merged `turnTokenUsage` (including cost fields added in this run) with idempotent upsert; this is the current durable source. A separate `inference_usage_records` table was prototyped but reverted after it broke ProjectionStore stat-instrumented tests (node:sqlite replay path). Next step: add a read-side aggregation over existing provider-turn records (or a compatible write path) for explicit attribution fields (provider/account/environment/persistent session/pricing snapshot).
 - [ ] Usage dashboard cost summaries and honest historical coverage
 
 ### Workspace correctness
