@@ -177,7 +177,7 @@ describe("billable native turn usage", () => {
     const table = parseRateTable({
       "gpt-5.2": { input_cost_per_token: 0.000001, output_cost_per_token: 0.000002 },
     });
-    setCurrentUsagePricingRates(table);
+    setCurrentUsagePricingRates(table, undefined, "test-rates-v1");
     try {
       const state = makeCodexTurnTokenUsageState();
       state.activeTurnId = "turn";
@@ -190,6 +190,7 @@ describe("billable native turn usage", () => {
       expect(usage.usageStatus).toBe("complete");
       expect(usage.costSource).toBe("priced");
       expect(usage.pricingModel).toBe("gpt-5.2");
+      expect(usage.pricingVersion).toBe("test-rates-v1");
       expect(usage.estimatedCostUsd).toBeCloseTo(0.002, 8);
     } finally {
       setCurrentUsagePricingRates(new Map());

@@ -640,17 +640,28 @@ export interface TurnCostEstimate {
 
 let currentRateTable: RateTable = new Map();
 let currentRateOverrides: RateTable | undefined;
+let currentPricingVersion: string | undefined;
 
-export function setCurrentUsagePricingRates(table: RateTable, overrides?: RateTable): void {
+export function setCurrentUsagePricingRates(
+  table: RateTable,
+  overrides?: RateTable,
+  pricingVersion?: string,
+): void {
   currentRateTable = table;
   currentRateOverrides = overrides;
+  currentPricingVersion = pricingVersion;
 }
 
 export function getCurrentUsagePricingRates(): {
   readonly table: RateTable;
   readonly overrides: RateTable | undefined;
+  readonly pricingVersion: string | undefined;
 } {
-  return { table: currentRateTable, overrides: currentRateOverrides };
+  return {
+    table: currentRateTable,
+    overrides: currentRateOverrides,
+    pricingVersion: currentPricingVersion,
+  };
 }
 
 export function estimateTurnCostFromCurrentRates(input: {
@@ -660,19 +671,21 @@ export function estimateTurnCostFromCurrentRates(input: {
   readonly cacheCreationTokens?: number | null | undefined;
   readonly outputTokens: number | null | undefined;
 }): TurnCostEstimate & { readonly pricingVersion?: string } {
-  const { table, overrides } = getCurrentUsagePricingRates();
+  const { table, overrides, pricingVersion } = getCurrentUsagePricingRates();
   if (table.size === 0) {
     return {
       costUsd: null,
       source: "unpriced",
       model: typeof input.model === "string" ? input.model.trim() || null : null,
+      ...(pricingVersion ? { pricingVersion } : {}),
     };
   }
-  return estimateTurnTokenCostUsd({
+  const estimate = estimateTurnTokenCostUsd({
     table,
     ...(overrides ? { overrides } : {}),
     ...input,
   });
+  return { ...estimate, ...(pricingVersion ? { pricingVersion } : {}) };
 }
 
 /**

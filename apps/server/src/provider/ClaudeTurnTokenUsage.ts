@@ -218,8 +218,13 @@ export function normalizeClaudeTurnTokenUsage(
             estimatedCostUsd: cost.costUsd,
             costSource: cost.source,
             ...(cost.model ? { pricingModel: cost.model } : {}),
+            ...(cost.pricingVersion ? { pricingVersion: cost.pricingVersion } : {}),
           }
-        : { costSource: "unpriced" as const, ...(cost.model ? { pricingModel: cost.model } : {}) }),
+        : {
+            costSource: "unpriced" as const,
+            ...(cost.model ? { pricingModel: cost.model } : {}),
+            ...(cost.pricingVersion ? { pricingVersion: cost.pricingVersion } : {}),
+          }),
     };
   }
 
@@ -250,8 +255,13 @@ export function normalizeClaudeTurnTokenUsage(
           estimatedCostUsd: cost.costUsd,
           costSource: cost.source,
           ...(cost.model ? { pricingModel: cost.model } : {}),
+          ...(cost.pricingVersion ? { pricingVersion: cost.pricingVersion } : {}),
         }
-      : { costSource: "unpriced" as const, ...(cost.model ? { pricingModel: cost.model } : {}) };
+      : {
+          costSource: "unpriced" as const,
+          ...(cost.model ? { pricingModel: cost.model } : {}),
+          ...(cost.pricingVersion ? { pricingVersion: cost.pricingVersion } : {}),
+        };
   const commonUsage = {
     ...observedFields,
     ...(otherUsage === undefined ? {} : { otherUsage }),
