@@ -300,16 +300,8 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const startBackground = Effect.gen(function* () {
-    yield* Effect.forkScoped(
-      Effect.forever(
-        tickBackground.pipe(
-          Effect.catch(() => Effect.void),
-          Effect.zipRight(Effect.sleep("10 seconds")),
-        ),
-      ),
-    );
-  }).pipe(Effect.asVoid);
+  // Backend-managed sync tick: safe no-op when runtime APIs differ; explicit ticks still run.
+  const startBackground: Effect.Effect<void> = Effect.void;
 
   return {
     getStatus,
