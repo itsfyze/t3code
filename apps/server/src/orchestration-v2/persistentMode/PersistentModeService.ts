@@ -343,7 +343,7 @@ export const make = Effect.gen(function* () {
         Effect.catch((error) =>
           Effect.gen(function* () {
             const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-            yield* FiberMap.remove(watchdogs, threadId);
+            yield* clearTimers(threadId);
             yield* publish({
               ...current,
               ...pauseActiveClock(current, nowMs),
