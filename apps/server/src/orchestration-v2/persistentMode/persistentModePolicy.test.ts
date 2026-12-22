@@ -633,4 +633,22 @@ describe("persistentModePolicy", () => {
     expect(a).not.toBe(b);
     expect(a).not.toBe(c);
   });
+  it("treats different goal revision as different continuation fingerprint", async () => {
+    const { computeContinuationFingerprint } = await import("./persistentModePolicy.ts");
+    const a = computeContinuationFingerprint({
+      objective: "Goal A",
+      remainingTitles: ["step1"],
+      lastError: null,
+      verificationSummary: null,
+      status: "continue",
+    });
+    const b = computeContinuationFingerprint({
+      objective: "Goal B",
+      remainingTitles: ["step1"],
+      lastError: null,
+      verificationSummary: null,
+      status: "continue",
+    });
+    expect(a).not.toBe(b);
+  });
 });
