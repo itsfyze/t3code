@@ -458,12 +458,29 @@ export const make = Effect.gen(function* () {
                 return;
               }
               const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+              const recoveryAttempts = (current.recoveryAttempts ?? 0) + 1;
+              if (recoveryAttempts > current.config.maxConsecutiveFailures) {
+                yield* clearTimers(threadId);
+                yield* publish({
+                  ...current,
+                  ...pauseActiveClock(current, nowMs),
+                  status: "paused",
+                  lastRunId: null,
+                  pausedAt: isoNow(nowMs),
+                  updatedAt: isoNow(nowMs),
+                  recoveryAttempts,
+                  lastError: "Paused: recovery attempts exhausted after repeated failures.",
+                  transitionReason: "recovery_budget_exhausted",
+                });
+                return;
+              }
               const next: PersistentModeSession = {
                 ...current,
                 status: "continuing",
                 activeStartedAt: isoNow(nowMs),
                 rateLimitResetAt: null,
                 updatedAt: isoNow(nowMs),
+                recoveryAttempts,
                 transitionReason: "retry_scheduled_dispatch",
               };
               yield* publish(next);
