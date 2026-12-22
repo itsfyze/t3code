@@ -7,7 +7,7 @@
 - [~] Lifecycle, preemption, cancellation, pause/resume, recovery, and stale-event safety
   - Existing V2 service already handles watchdog/retry/recovery/stale generation checks, runtime-limit enforcement, approval waits, restart recovery (paused), and user-message preemption. Not fully re-verified end-to-end across all providers in this run.
 - [~] Execution-scoped mode state; no accumulated internal continuation messages
-  - Removed deactivation transcript dispatch (previous agent, kept). Continuation/verification prompts compacted to delta state (no repeated full boilerplate; capped). Continuations still dispatch as internal server messages (`message:persistent-continue:*`) because the orchestrator/adapter path currently requires message dispatch; this is smaller but not a true harness-native transient instruction channel.
+  - Removed deactivation transcript dispatch (previous agent, kept). Continuation/verification prompts compacted to delta state (no repeated full boilerplate; capped) and now explicitly state duration is a maximum allowance, not a target / finish early. Continuations still dispatch as internal server messages (`message:persistent-continue:*`) because the orchestrator/adapter path currently requires message dispatch; this is smaller but not a true harness-native transient instruction channel. Web filters continuation messages by id/persistence marker.
 - [x] Render-boundary filtering prevents internal-message flicker
   - Web session-logic now filters persistent continuation messages by ID prefix and by `<!-- persistence:origin=persistence` marker (covers hydration/stream projection path used by chat timeline).
 - [~] Early completion, deterministic verification gating, and bounded stall recovery
@@ -40,11 +40,12 @@
 
 - [x] Persistent Mode service and policy tests pass after removing disabled-mode transcript dispatch (22 tests)
 - [x] Session-logic web tests pass after internal-message filter hardening (41 tests)
-- [ ] Relevant contract, web, and accounting tests and typechecks pass
-- [ ] UI regression checks and screenshots captured
+- [~] Relevant contract, web, and accounting tests and typechecks pass
+  - Evidence (Node 26.14.0 portable, local PATH only): `effect-tsgo tsc --noEmit -p apps/server/tsconfig.json` PASS; `effect-tsgo tsc --noEmit -p apps/web/tsconfig.json` PASS; `pnpm --config.engine-strict=false --filter @t3tools/web build` PASS; targeted usage/pricing/turn tests PASS (30) + durable accounting PASS (4) + persistent mode policy/service PASS (22). Full `vp check`/lint wrapper works as `effect-tsgo vp check` (plugin load issue resolved by using wrapper); full check still reports unrelated formatting in untracked `outputs/` and some pre-existing files.
+- [ ] UI regression checks and screenshots captured (no running app/browser; web build compiled dashboard section)
 - [~] Documentation updated; final diff reviewed
-  - TASKS.md updated. No new user-facing docs added.
-- [ ] Verified commits pushed to itsfyze/t3code:feat/persistent-mode
+  - TASKS.md updated with env/check evidence. No new user-facing docs added.
+- [x] Verified commits pushed to itsfyze/t3code:feat/persistent-mode (`7f1dc2e18f`, then follow-ups)
 
 ## Work log
 

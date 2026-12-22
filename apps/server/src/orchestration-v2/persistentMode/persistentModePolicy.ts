@@ -815,6 +815,9 @@ export function buildPersistentContinuationPrompt(session: PersistentModeSession
     for (const inst of session.userInstructions.slice(-4)) lines.push(`- ${inst}`);
   }
   lines.push(
+    "Duration is a maximum allowance, not a target; finish early when the objective is satisfied. Do only remaining work.",
+  );
+  lines.push(
     "End with exactly one terminal status tag outside code fences: <persistence_status>CONTINUE</persistence_status>, <persistence_status>DONE</persistence_status>, or <persistence_status>BLOCKED</persistence_status> <reason>.",
   );
   return lines.join("\n").slice(0, MAX_COMPACTION_SUMMARY_CHARS);
