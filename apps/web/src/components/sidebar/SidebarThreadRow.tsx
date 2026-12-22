@@ -6,6 +6,7 @@ import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
+import { aggregateTurnTokenUsage, formatUsdCost } from "~/lib/turnCost";
 import { projectIconTintClassName } from "../../projectIconColors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
@@ -319,15 +320,6 @@ export function SidebarProviderStack(props: {
   );
 }
 
-function formatUsdCost(value: number): string {
-  if (!Number.isFinite(value) || value < 0) return "n/a";
-  if (value === 0) return "$0.00";
-  if (value < 0.0001) return "<$0.0001";
-  if (value < 0.01) return `~$${value.toFixed(4)}`;
-  if (value < 1) return `~$${value.toFixed(3)}`;
-  return `~$${value.toFixed(2)}`;
-}
-
 function SidebarThreadCostLine({
   environmentId,
   threadId,
@@ -338,35 +330,12 @@ function SidebarThreadCostLine({
   const gt = useGT();
   const thread = useThreadProjection({ environmentId, threadId });
   const turns = thread?.projection.providerTurns ?? [];
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let totalTokens = 0;
-  let costUsd = 0;
-  let hasCost = false;
-  let hasUnknownCost = false;
-  let hasUsage = false;
+  const aggregate = aggregateTurnTokenUsage(turns.map((turn) => turn.turnTokenUsage));
 
-  for (const turn of turns) {
-    const usage = turn.turnTokenUsage;
-    if (!usage) continue;
-    hasUsage = true;
-    if (typeof usage.inputTokens === "number") inputTokens += usage.inputTokens;
-    if (typeof usage.outputTokens === "number") outputTokens += usage.outputTokens;
-    if (typeof usage.inputTokens === "number" || typeof usage.outputTokens === "number") {
-      totalTokens += (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
-    }
-    if (typeof usage.estimatedCostUsd === "number" && Number.isFinite(usage.estimatedCostUsd)) {
-      costUsd += usage.estimatedCostUsd;
-      hasCost = true;
-    } else if (usage.costSource === "unpriced" || usage.usageStatus !== "complete") {
-      hasUnknownCost = true;
-    }
-  }
+  if (!aggregate.hasUsage) return null;
 
-  if (!hasUsage) return null;
-
-  const costLabel = hasCost
-    ? `${formatUsdCost(costUsd)}${hasUnknownCost ? ` ${gt`(partial)`}` : ""}`
+  const costLabel = aggregate.hasCost
+    ? `${formatUsdCost(aggregate.estimatedCostUsd)}${aggregate.hasUnknownCost ? ` ${gt`(partial)`}` : ""}`
     : gt`Unknown`;
 
   return (
@@ -381,13 +350,14 @@ function SidebarThreadCostLine({
         <ClockIcon className="size-3 shrink-0 stroke-muted-foreground" />
         <div className="min-w-0 truncate text-foreground/75">
           <span className="text-muted-foreground">{gt`Tokens`}:</span>{" "}
-          {totalTokens.toLocaleString()}{" "}
+          {aggregate.totalTokens.toLocaleString()}{" "}
           <span className="text-muted-foreground">
-            ({gt`in`} {inputTokens.toLocaleString()} / {gt`out`} {outputTokens.toLocaleString()})
+            ({gt`in`} {aggregate.inputTokens.toLocaleString()} / {gt`out`}{" "}
+            {aggregate.outputTokens.toLocaleString()})
           </span>
         </div>
       </div>
-      {hasUnknownCost ? (
+      {aggregate.hasUnknownCost ? (
         <div className="flex min-w-0 items-start gap-2 text-muted-foreground">
           <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-current" />
           <div className="min-w-0 flex-1 wrap-break-word">
