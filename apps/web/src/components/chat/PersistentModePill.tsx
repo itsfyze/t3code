@@ -19,8 +19,36 @@ import { memo, useRef, useState } from "react";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import {
+  Dialog,
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPopup,
+  DialogTitle,
+} from "~/components/ui/dialog";
+import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { loadPersistentModeDefaults, usePersistentMode } from "./usePersistentMode";
+
+const PERSISTENT_MODE_WARNING_ACK_KEY = "t3code.persistentMode.warningAcknowledged.v1";
+
+function readPersistentModeWarningAcknowledged(): boolean {
+  try {
+    return window.localStorage.getItem(PERSISTENT_MODE_WARNING_ACK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function savePersistentModeWarningAcknowledged(): void {
+  try {
+    window.localStorage.setItem(PERSISTENT_MODE_WARNING_ACK_KEY, "1");
+  } catch {
+    // Ignore storage failures.
+  }
+}
 
 const SHORT_PRESET_LABELS: Record<PersistentModePreset, string> = {
   "15m": "15m",
@@ -91,6 +119,11 @@ export const PersistentModePill = memo(function PersistentModePill({
   const [draftCustom, setDraftCustom] = useState<PersistentModeCustomDuration | null>(null);
   const [instruction, setInstruction] = useState("");
   const [editingCustom, setEditingCustom] = useState(false);
+  const [warningOpen, setWarningOpen] = useState(false);
+  const [warningChecked, setWarningChecked] = useState(false);
+  const [warningAcknowledged, setWarningAcknowledged] = useState(() =>
+    readPersistentModeWarningAcknowledged(),
+  );
 
   const session = remoteSession ?? {
     config: { ...DEFAULT_PERSISTENT_MODE_CONFIG, ...defaults },
@@ -137,11 +170,16 @@ export const PersistentModePill = memo(function PersistentModePill({
               className={cn(
                 "grid size-7 shrink-0 place-items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 session.config.enabled
-                  ? "border-[color:color-mix(in_srgb,var(--persistent-accent)_35%,var(--border))] bg-[color:color-mix(in_srgb,var(--persistent-accent)_12%,transparent)]"
-                  : "border-transparent hover:bg-muted",
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-transparent text-muted-foreground hover:bg-muted",
               )}
               onClick={() => {
                 const config = remoteSession ? session.config : loadPersistentModeDefaults();
+                if (!session.config.enabled && !warningAcknowledged) {
+                  setWarningChecked(false);
+                  setWarningOpen(true);
+                  return;
+                }
                 void configure({
                   enabled: !session.config.enabled,
                   preset: config.preset,
@@ -231,6 +269,19 @@ export const PersistentModePill = memo(function PersistentModePill({
     </button>
   );
 
+  const enableAfterWarning = () => {
+    if (!warningChecked) return;
+    savePersistentModeWarningAcknowledged();
+    setWarningAcknowledged(true);
+    setWarningOpen(false);
+    const config = remoteSession ? session.config : loadPersistentModeDefaults();
+    void configure({
+      enabled: true,
+      preset: config.preset,
+      customDuration: config.customDuration,
+    });
+  };
+
   return (
     <div
       data-slot={inPicker ? undefined : "persistent-mode-pill-host"}
@@ -241,6 +292,68 @@ export const PersistentModePill = memo(function PersistentModePill({
       }
     >
       <div className={inPicker ? "flex items-center" : "pointer-events-auto"}>
+        <Dialog
+          open={warningOpen}
+          onOpenChange={(next) => {
+            setWarningOpen(next);
+            if (!next) setWarningChecked(false);
+          }}
+        >
+          <DialogPopup className="max-w-lg" showCloseButton={false}>
+            <DialogHeader>
+              <div className="mb-2 flex items-center gap-3">
+                <div className="grid size-10 place-items-center rounded-full border border-primary/40 bg-primary/10 text-primary">
+                  <InfinityGlyph active />
+                </div>
+                <DialogTitle>
+                  <T>Enable Persistent Mode?</T>
+                </DialogTitle>
+              </div>
+              <DialogDescription>
+                <T>
+                  Persistent Mode allows your agent to automatically continue working across
+                  multiple inference requests until its objective is complete.
+                </T>
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 px-6 pb-2 text-sm text-muted-foreground">
+              <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-foreground">
+                <T>
+                  Persistent Mode can be significantly less efficient than normal execution. It may
+                  consume large amounts of tokens, exhaust subscription usage limits quickly, and
+                  incur substantial API costs.
+                </T>
+              </div>
+              <p>
+                <T>
+                  The configured duration is a maximum allowance, not a required working time. A
+                  task should finish as soon as it is actually complete.
+                </T>
+              </p>
+              <label className="flex cursor-pointer items-start gap-2 text-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4"
+                  checked={warningChecked}
+                  onChange={(e) => setWarningChecked(e.target.checked)}
+                />
+                <span>
+                  <T>
+                    I understand the cost and usage risks, and I want to enable Persistent Mode.
+                  </T>
+                </span>
+              </label>
+            </div>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>
+                <T>Cancel</T>
+              </DialogClose>
+              <Button disabled={!warningChecked || pending} onClick={enableAfterWarning}>
+                <T>Enable Persistent Mode</T>
+              </Button>
+            </DialogFooter>
+          </DialogPopup>
+        </Dialog>
         <Popover open={open} onOpenChange={setOpen}>
           {inPicker ? (
             pickerButton

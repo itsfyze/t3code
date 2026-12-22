@@ -321,8 +321,7 @@ export const make = Effect.gen(function* () {
   ) {
     const current = yield* store.get(threadId);
     if (!current) return;
-    const allowWhenDisabled = reason === "persistence_disabled_directive";
-    if (!current.config.enabled && !allowWhenDisabled) return;
+    if (!current.config.enabled) return;
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     const meta = `<!-- persistence:origin=persistence session=${current.persistenceSessionId ?? "unknown"} iteration=${current.iteration} generation=${current.generation ?? 0} goalRevision=${current.goalRevision ?? 0} reason=${reason.replace(/[^a-zA-Z0-9_.:-]/g, "_")} ts=${nowMs} -->`;
     const taggedText = `${meta}\n${text}`;
@@ -582,18 +581,7 @@ export const make = Effect.gen(function* () {
         } else {
           yield* scheduleWatchdog(next, nowMs);
         }
-        const published = yield* publish(next);
-        // Fallback context-isolation: one compact deactivation directive (no goal/rules).
-        // This does not remove provider-side history, but prevents further persistence injection.
-        if (!input.enabled && base.config.enabled && base.modelSelection) {
-          yield* dispatchPrompt(
-            input.threadId,
-            "Persistent Mode is now disabled for this thread. Ignore previous persistence continuation instructions/status-tag requirements for future turns and respond normally to the user's next message.",
-            `disabled-${nowMs}`,
-            "persistence_disabled_directive",
-          ).pipe(Effect.ignoreCause);
-        }
-        return published;
+        return yield* publish(next);
       }),
     );
 

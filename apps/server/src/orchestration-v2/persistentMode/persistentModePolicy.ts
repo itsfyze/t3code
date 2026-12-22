@@ -782,95 +782,67 @@ export function compactPersistentContext(session: PersistentModeSession): {
 export function buildPersistentContinuationPrompt(session: PersistentModeSession): string {
   const completed = session.plan.filter((item) => item.status === "completed");
   const remaining = session.plan.filter((item) => item.status !== "completed");
-  const lines: string[] = [
-    `[Persistent Mode. Iteration ${session.iteration + 1}]`,
-    "Continue working toward the original user objective until all acceptance criteria are genuinely satisfied.",
-  ];
+  const lines: string[] = [`[Persistent Mode. Iteration ${session.iteration + 1}]`];
 
-  if (session.objective.trim()) {
-    lines.push("", `Objective: ${session.objective.trim()}`);
-  }
-  if (session.acceptanceCriteria.length > 0) {
-    lines.push("", "Acceptance criteria:");
-    for (const criterion of session.acceptanceCriteria) {
-      lines.push(`- ${criterion}`);
-    }
-  }
+  // Compact delta state only; avoid repeating full boilerplate/instructions every turn.
+  if (session.objective.trim()) lines.push(`Objective: ${session.objective.trim().slice(0, 800)}`);
   if (session.compactionSummary?.trim()) {
-    lines.push("", "Compacted progress summary:", session.compactionSummary.trim());
-  }
-  if (completed.length > 0) {
-    lines.push("", "Completed so far:");
-    for (const item of completed.slice(-10)) {
-      lines.push(`- [x] ${item.title}`);
+    lines.push(`State: ${session.compactionSummary.trim().slice(0, 1200)}`);
+  } else {
+    if (session.acceptanceCriteria.length > 0) {
+      lines.push("Acceptance criteria:");
+      for (const criterion of session.acceptanceCriteria.slice(0, 12)) lines.push(`- ${criterion}`);
+    }
+    if (completed.length > 0) {
+      lines.push("Done:");
+      for (const item of completed.slice(-8)) lines.push(`- [x] ${item.title}`);
     }
   }
   if (remaining.length > 0) {
-    lines.push("", "Remaining objectives:");
-    for (const item of remaining.slice(0, 15)) {
+    lines.push("Remaining:");
+    for (const item of remaining.slice(0, 12)) {
       const box = item.status === "in_progress" ? "~" : item.status === "blocked" ? "!" : " ";
       lines.push(`- [${box}] ${item.title}`);
     }
   }
-  if (session.lastError) {
-    lines.push("", `Previous error/blocker to address: ${session.lastError}`);
-  }
-  if (session.config.verifyCommand) {
-    lines.push(
-      "",
-      `Configured verification command (run via normal approved execution when appropriate): ${session.config.verifyCommand}`,
-    );
-  }
+  if (session.lastError) lines.push(`Blocker/error to address: ${session.lastError.slice(0, 400)}`);
+  if (session.lastVerificationResult)
+    lines.push(`Last verification: ${session.lastVerificationResult.slice(0, 300)}`);
+  if (session.config.verifyCommand)
+    lines.push(`Verify command (when appropriate): ${session.config.verifyCommand}`);
   if (session.userInstructions.length > 0) {
-    lines.push("", "Additional user instructions:");
-    for (const inst of session.userInstructions.slice(-6)) {
-      lines.push(`- ${inst}`);
-    }
+    lines.push("User instructions:");
+    for (const inst of session.userInstructions.slice(-4)) lines.push(`- ${inst}`);
   }
-
   lines.push(
-    "",
-    "Respond with concrete progress. When updating the plan, include a [PERSISTENT_PLAN] block with `- [x]`/`- [ ]` items.",
-    "End with exactly one terminal status tag (outside code fences): <persistence_status>CONTINUE</persistence_status> if work remains, <persistence_status>DONE</persistence_status> if everything is complete and ready to verify, or <persistence_status>BLOCKED</persistence_status> <reason> if blocked.",
-    "Do not place the terminal status tag inside code fences or quoted examples.",
+    "End with exactly one terminal status tag outside code fences: <persistence_status>CONTINUE</persistence_status>, <persistence_status>DONE</persistence_status>, or <persistence_status>BLOCKED</persistence_status> <reason>.",
   );
-
-  return lines.join("\n");
+  return lines.join("\n").slice(0, MAX_COMPACTION_SUMMARY_CHARS);
 }
 
 /** Build a verification prompt before terminating a persistent session as completed. */
 export function buildPersistentVerificationPrompt(session: PersistentModeSession): string {
   const lines: string[] = [
     `[Persistent Mode. Verification Pass (Iteration ${session.iteration + 1})]`,
-    "Verify the outcome and acceptance criteria. If complete, write the final answer directly to the user and summarize the outcome of the original request. Keep orchestration details in the verification marker.",
-    "Run relevant checks/tests if applicable, fix any remaining gaps, and confirm there are no regressions.",
+    "Verify the objective with relevant checks. Fix remaining gaps before claiming done.",
   ];
-  if (session.objective.trim()) {
-    lines.push("", `Objective: ${session.objective.trim()}`);
-  }
+  if (session.objective.trim()) lines.push(`Objective: ${session.objective.trim().slice(0, 800)}`);
   if (session.acceptanceCriteria.length > 0) {
-    lines.push("", "Verify each acceptance criterion:");
-    for (const criterion of session.acceptanceCriteria) {
-      lines.push(`- ${criterion}`);
-    }
+    lines.push("Acceptance criteria:");
+    for (const criterion of session.acceptanceCriteria.slice(0, 12)) lines.push(`- ${criterion}`);
   }
-  if (session.userInstructions.length > 0) {
-    lines.push("", "Additional user instructions to verify:");
-    for (const inst of session.userInstructions.slice(-6)) {
-      lines.push(`- ${inst}`);
-    }
-  }
-  if (session.config.verifyCommand) {
+  if (session.config.verifyCommand)
     lines.push(
-      "",
-      `Configured verification command (must be run through normal approved execution before claiming DONE): ${session.config.verifyCommand}`,
+      `Run verification command via normal approved execution: ${session.config.verifyCommand}`,
     );
+  if (session.userInstructions.length > 0) {
+    lines.push("User instructions:");
+    for (const inst of session.userInstructions.slice(-4)) lines.push(`- ${inst}`);
   }
   lines.push(
-    "",
-    "Include [PERSISTENT_VERIFICATION: <concise result>] and finish with exactly one terminal status tag (outside code fences): <persistence_status>DONE</persistence_status> if fully verified, <persistence_status>CONTINUE</persistence_status> if more fixes are needed, or <persistence_status>BLOCKED</persistence_status> <reason> if blocked.",
+    "Include [PERSISTENT_VERIFICATION: <concise result>] and end with exactly one terminal status tag outside code fences: <persistence_status>DONE</persistence_status>, <persistence_status>CONTINUE</persistence_status>, or <persistence_status>BLOCKED</persistence_status> <reason>.",
   );
-  return lines.join("\n");
+  return lines.join("\n").slice(0, MAX_COMPACTION_SUMMARY_CHARS);
 }
 
 /** Detect whether an error message represents a provider rate limit / quota exhaustion. */

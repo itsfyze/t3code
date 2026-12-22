@@ -18,6 +18,12 @@ export function PersistentModeDefaultsSettings() {
   };
   return (
     <div className="space-y-3 px-4 py-3 text-sm">
+      <p className="text-xs text-muted-foreground">
+        <T>
+          Persistent Mode can use many tokens and incur substantial API or subscription usage. The
+          runtime limit is a maximum allowance, not a target.
+        </T>
+      </p>
       <label className="flex items-center justify-between gap-3">
         <T>Default maximum runtime</T>
         <Select
