@@ -378,4 +378,21 @@ describe("persistentModePolicy", () => {
     expect(mapPersistentStatusToLifecyclePhase("failed")).toBe("BLOCKED");
     expect(mapPersistentStatusToLifecyclePhase("runtime_limit_reached")).toBe("TIME_LIMIT_REACHED");
   });
+  it("builds durable checklist anchor markdown", async () => {
+    const { buildPersistentPlanAnchorMarkdown } = await import("./persistentModePolicy.ts");
+    const md = buildPersistentPlanAnchorMarkdown(
+      makeSession({
+        persistenceSessionId: "ps-1",
+        goalRevision: 2,
+        taskBlockers: ["msvc libs missing"],
+      } as any),
+    );
+    expect(md).toContain("# T3 persistent mode plan");
+    expect(md).toContain("## Pinned goal");
+    expect(md).toContain("Ship universal persistent mode");
+    expect(md).toContain("- [x] Contracts");
+    expect(md).toContain("- [~] Backend engine");
+    expect(md).toContain("msvc libs missing");
+    expect(md).toContain("Goal revision: 2");
+  });
 });

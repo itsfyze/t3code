@@ -42,6 +42,7 @@ import {
   compactPersistentContext,
   decidePersistentTurnAction,
   mapPersistentStatusToLifecyclePhase,
+  buildPersistentPlanAnchorMarkdown,
   computeOutputFingerprint,
   computeContinuationFingerprint,
   computeRetryBackoffMs,
@@ -158,9 +159,13 @@ export const make = Effect.gen(function* () {
       ...session,
       lifecyclePhase: mapPersistentStatusToLifecyclePhase(session.status),
     };
-    yield* store.upsert(withPhase);
-    yield* PubSub.publish(updates, withPhase);
-    return withPhase;
+    const anchored: PersistentModeSession = {
+      ...withPhase,
+      planAnchorMarkdown: buildPersistentPlanAnchorMarkdown(withPhase),
+    };
+    yield* store.upsert(anchored);
+    yield* PubSub.publish(updates, anchored);
+    return anchored;
   });
 
   const readThreadModel = (threadId: ThreadId) =>

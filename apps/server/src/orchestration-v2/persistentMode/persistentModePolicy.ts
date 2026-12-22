@@ -624,6 +624,44 @@ export function detectStagnation(input: {
   };
 }
 
+/** Durable thread-scoped checklist anchor snapshot (DB-persisted equivalent of .t3-persistence-plan.md). */
+export function buildPersistentPlanAnchorMarkdown(session: PersistentModeSession): string {
+  const lines: string[] = [
+    "# T3 persistent mode plan",
+    "",
+    `- Session: ${session.persistenceSessionId ?? "unknown"}`,
+    `- Thread: ${session.threadId}`,
+    `- Goal revision: ${session.goalRevision ?? 0}`,
+    `- Status: ${session.status}`,
+    `- Lifecycle: ${mapPersistentStatusToLifecyclePhase(session.status)}`,
+    `- Iteration: ${session.iteration}`,
+    "",
+    "## Pinned goal",
+    session.objective || "(none)",
+    "",
+    "## Acceptance criteria",
+    ...(session.acceptanceCriteria.length > 0
+      ? session.acceptanceCriteria.map((c) => `- ${c}`)
+      : ["- (none)"]),
+    "",
+    "## Checklist",
+    ...(session.plan.length > 0
+      ? session.plan.map(
+          (item) =>
+            `- [${item.status === "completed" ? "x" : item.status === "in_progress" ? "~" : item.status === "blocked" ? "!" : " "}] ${item.title}`,
+        )
+      : ["- (no checklist items yet)"]),
+    "",
+    "## Task blockers",
+    ...((session.taskBlockers ?? []).length > 0
+      ? (session.taskBlockers ?? []).map((b) => `- ${b}`)
+      : ["- (none)"]),
+    "",
+    `Updated: ${session.updatedAt}`,
+  ];
+  return lines.join("\n");
+}
+
 /** Compact older checkpoint summaries into a bounded context snapshot preserving key state. */
 export function compactPersistentContext(session: PersistentModeSession): {
   readonly compactionSummary: string;
