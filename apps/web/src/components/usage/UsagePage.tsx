@@ -678,13 +678,14 @@ function DurableInferenceSection({
           </div>
         ))}
       </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         {(
           [
             [gt`By provider (all time)`, accounting.windows.allTime.byProvider],
             [gt`By account (all time)`, accounting.windows.allTime.byAccount],
             [gt`By model (all time)`, accounting.windows.allTime.byModel],
             [gt`By environment (all time)`, accounting.windows.allTime.byEnvironment],
+            [gt`By conversation (all time)`, accounting.windows.allTime.byConversation],
           ] as const
         ).map(([label, rows]) => (
           <div key={label} className="rounded-lg border border-border/60 p-3">

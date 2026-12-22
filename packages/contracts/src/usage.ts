@@ -205,6 +205,7 @@ export const DurableUsageWindow = Schema.Struct({
   byModel: ForwardCompatibleArray(DurableUsageBreakdown),
   byAccount: ForwardCompatibleArray(DurableUsageBreakdown),
   byEnvironment: ForwardCompatibleArray(DurableUsageBreakdown),
+  byConversation: ForwardCompatibleArray(DurableUsageBreakdown),
   persistentMode: Schema.Struct({
     persistent: DurableUsageTotals,
     normal: DurableUsageTotals,

@@ -103,6 +103,7 @@ function makeWindow(records: ReadonlyArray<DurableInferenceUsageRecord>) {
     byModel: breakdown((r) => r.model ?? r.pricingModel ?? "unknown"),
     byAccount: breakdown((r) => r.accountKey ?? "unknown"),
     byEnvironment: breakdown((r) => r.environmentId ?? "unknown"),
+    byConversation: breakdown((r) => r.threadId),
     persistentMode: {
       persistent: toTotals(persistent),
       normal: toTotals(normal),
