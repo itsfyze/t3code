@@ -67,6 +67,7 @@ import {
   parseRateTable,
   type RateTable,
   sameRateTable,
+  setCurrentUsagePricingRates,
 } from "./usagePricing.ts";
 import { piLaunchSessionDir } from "@t3tools/provider-pi/server/usage";
 import {
@@ -605,6 +606,7 @@ export const make = Effect.gen(function* () {
         persistedRatesVersion = ratesVersion;
         ratesFetchedAtMs = saved.fetchedAtMs;
         ratesStatus = "cached";
+        setCurrentUsagePricingRates(rates);
       }),
       Effect.ignoreCause,
     ),
@@ -629,6 +631,7 @@ export const make = Effect.gen(function* () {
     ratesFetchedAtMs = now;
     ratesLastFailedAtMs = null;
     ratesStatus = "fresh";
+    setCurrentUsagePricingRates(rates);
 
     const savedRatesVersion = ratesVersion;
     yield* encodeRatesCache({ fetchedAtMs: now, document: fetched.document }).pipe(

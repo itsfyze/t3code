@@ -638,6 +638,43 @@ export interface TurnCostEstimate {
   readonly model: string | null;
 }
 
+let currentRateTable: RateTable = new Map();
+let currentRateOverrides: RateTable | undefined;
+
+export function setCurrentUsagePricingRates(table: RateTable, overrides?: RateTable): void {
+  currentRateTable = table;
+  currentRateOverrides = overrides;
+}
+
+export function getCurrentUsagePricingRates(): {
+  readonly table: RateTable;
+  readonly overrides: RateTable | undefined;
+} {
+  return { table: currentRateTable, overrides: currentRateOverrides };
+}
+
+export function estimateTurnCostFromCurrentRates(input: {
+  readonly model: string | null | undefined;
+  readonly inputTokens: number | null | undefined;
+  readonly cachedInputTokens?: number | null | undefined;
+  readonly cacheCreationTokens?: number | null | undefined;
+  readonly outputTokens: number | null | undefined;
+}): TurnCostEstimate & { readonly pricingVersion?: string } {
+  const { table, overrides } = getCurrentUsagePricingRates();
+  if (table.size === 0) {
+    return {
+      costUsd: null,
+      source: "unpriced",
+      model: typeof input.model === "string" ? input.model.trim() || null : null,
+    };
+  }
+  return estimateTurnTokenCostUsd({
+    table,
+    ...(overrides ? { overrides } : {}),
+    ...input,
+  });
+}
+
 /**
  * Estimate API-equivalent cost from turn token counts using the existing rate table.
  * Reasoning tokens are treated as included in outputTokens (no double-count).

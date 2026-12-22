@@ -1,5 +1,6 @@
 import type { TurnTokenUsage } from "@t3tools/contracts";
 import type * as EffectCodexSchema from "effect-codex-app-server/schema";
+import { estimateTurnCostFromCurrentRates } from "../usage/usagePricing.ts";
 
 type CodexCumulativeTokenUsage = {
   readonly inputTokens: number;
@@ -169,17 +170,36 @@ export function completeCodexTurnTokenUsage(
   }
 
   // Codex counts cache reads and writes inside inputTokens.
+  const inputTokens = usage.inputTokens;
+  const cachedInputTokens = Math.min(usage.inputTokens, usage.cachedInputTokens);
+  const cacheCreationTokens =
+    usage.cacheCreationTokens !== undefined
+      ? Math.min(usage.inputTokens, usage.cacheCreationTokens)
+      : undefined;
+  const outputTokens = usage.outputTokens;
+  const cost = estimateTurnCostFromCurrentRates({
+    model,
+    inputTokens,
+    cachedInputTokens,
+    cacheCreationTokens,
+    outputTokens,
+  });
   return {
     usageStatus: completed ? "complete" : "partial",
     usageScope: "main_agent",
-    inputTokens: usage.inputTokens,
-    cachedInputTokens: Math.min(usage.inputTokens, usage.cachedInputTokens),
-    ...(usage.cacheCreationTokens !== undefined
-      ? { cacheCreationTokens: Math.min(usage.inputTokens, usage.cacheCreationTokens) }
-      : {}),
-    outputTokens: usage.outputTokens,
+    inputTokens,
+    cachedInputTokens,
+    ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),
+    outputTokens,
     reasoningTokens: Math.min(usage.outputTokens, usage.reasoningTokens),
     hasSubagents: usage.hasSubagents,
     ...models,
+    ...(cost.costUsd !== null
+      ? {
+          estimatedCostUsd: cost.costUsd,
+          costSource: cost.source,
+          pricingModel: cost.model ?? undefined,
+        }
+      : { costSource: "unpriced" as const, ...(cost.model ? { pricingModel: cost.model } : {}) }),
   };
 }

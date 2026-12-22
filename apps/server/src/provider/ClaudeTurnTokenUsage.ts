@@ -1,5 +1,6 @@
 import type { SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { RuntimeTurnState, TurnTokenUsage } from "@t3tools/contracts";
+import { estimateTurnCostFromCurrentRates } from "../usage/usagePricing.ts";
 
 function finiteNonNegativeInteger(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -198,11 +199,27 @@ export function normalizeClaudeTurnTokenUsage(
     0;
 
   if (!hasKnownUsage || (result?.subtype !== "success" && !hasPositiveUsage)) {
+    const modelForCost =
+      observed.rootModels && observed.rootModels.size > 0 ? [...observed.rootModels][0] : undefined;
+    const cost = estimateTurnCostFromCurrentRates({
+      model: modelForCost,
+      inputTokens,
+      cachedInputTokens,
+      cacheCreationTokens,
+      outputTokens: rawOutputTokens,
+    });
     return {
       usageStatus: "unavailable",
       usageScope: "main_agent",
       hasSubagents,
       ...observedFields,
+      ...(cost.costUsd !== null
+        ? {
+            estimatedCostUsd: cost.costUsd,
+            costSource: cost.source,
+            ...(cost.model ? { pricingModel: cost.model } : {}),
+          }
+        : { costSource: "unpriced" as const, ...(cost.model ? { pricingModel: cost.model } : {}) }),
     };
   }
 
@@ -218,6 +235,23 @@ export function normalizeClaudeTurnTokenUsage(
           outputTokens: observed.ledger.outputTokens - rawOutputTokens,
         }
       : undefined;
+  const modelForCost =
+    observed.rootModels && observed.rootModels.size > 0 ? [...observed.rootModels][0] : undefined;
+  const cost = estimateTurnCostFromCurrentRates({
+    model: modelForCost,
+    inputTokens,
+    cachedInputTokens,
+    cacheCreationTokens,
+    outputTokens: rawOutputTokens,
+  });
+  const costFields =
+    cost.costUsd !== null
+      ? {
+          estimatedCostUsd: cost.costUsd,
+          costSource: cost.source,
+          ...(cost.model ? { pricingModel: cost.model } : {}),
+        }
+      : { costSource: "unpriced" as const, ...(cost.model ? { pricingModel: cost.model } : {}) };
   const commonUsage = {
     ...observedFields,
     ...(otherUsage === undefined ? {} : { otherUsage }),
@@ -228,6 +262,7 @@ export function normalizeClaudeTurnTokenUsage(
       ? { reasoningTokens: Math.min(rawOutputTokens, thinkingTokens) }
       : {}),
     hasSubagents,
+    ...costFields,
   } as const;
   if (
     terminalStatus === "completed" &&

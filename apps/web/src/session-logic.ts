@@ -615,6 +615,7 @@ export interface TimelineEntriesInput {
   readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
   readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
+  readonly providerTurns?: ReadonlyArray<import("@t3tools/contracts").OrchestrationV2ProviderTurn>;
   readonly resolve?: MessageResolver;
   readonly locale?: string;
 }
@@ -635,6 +636,11 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   );
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
   const planById = new Map((input.plans ?? []).map((plan) => [plan.id, plan] as const));
+  const turnTokenUsageByProviderTurnId = new Map(
+    (input.providerTurns ?? []).flatMap((turn) =>
+      turn.turnTokenUsage ? [[turn.id, turn.turnTokenUsage] as const] : [],
+    ),
+  );
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {
     if (item.nodeId === null || item.runId === null) return undefined;
@@ -729,6 +735,10 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
             .trim();
         if (!text && item.text) continue;
       }
+      const messageTurnTokenUsage =
+        item.type === "assistant_message" && item.providerTurnId
+          ? turnTokenUsageByProviderTurnId.get(item.providerTurnId)
+          : undefined;
       const message: ChatMessage = {
         id: item.messageId,
         role: item.type === "user_message" ? "user" : "assistant",
@@ -759,6 +769,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
                 : {}),
             }
           : {}),
+        ...(messageTurnTokenUsage ? { turnTokenUsage: messageTurnTokenUsage } : {}),
         createdAt,
         updatedAt: DateTime.formatIso(item.updatedAt),
         ...(item.type === "user_message" ? { inputIntent: item.inputIntent } : {}),

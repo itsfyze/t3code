@@ -10,6 +10,7 @@ import {
   getCodexTurnAccumulator,
   makeCodexTurnTokenUsageState,
 } from "./CodexTurnTokenUsage.ts";
+import { parseRateTable, setCurrentUsagePricingRates } from "../usage/usagePricing.ts";
 
 const breakdown = (input: number, cached: number, output: number) => ({
   totalTokens: input + output,
@@ -44,6 +45,7 @@ describe("billable native turn usage", () => {
       cachedInputTokens: 15,
       outputTokens: 8,
       reasoningTokens: 0,
+      costSource: "unpriced",
     });
   });
 
@@ -112,6 +114,7 @@ describe("billable native turn usage", () => {
       cacheCreationTokens: 10,
       outputTokens: 20,
       reasoningTokens: 20,
+      costSource: "unpriced",
     });
   });
 
@@ -135,6 +138,7 @@ describe("billable native turn usage", () => {
         inputTokens: 147,
         cachedInputTokens: 42,
         outputTokens: 23,
+        costSource: "unpriced",
       });
     },
   );
@@ -167,5 +171,28 @@ describe("billable native turn usage", () => {
         [{ input_tokens: 4, output_tokens: 2 }],
       ),
     ).toMatchObject({ usageStatus: "complete", inputTokens: 9, outputTokens: 5 });
+  });
+
+  it("attaches estimated API-equivalent cost when pricing is available", () => {
+    const table = parseRateTable({
+      "gpt-5.2": { input_cost_per_token: 0.000001, output_cost_per_token: 0.000002 },
+    });
+    setCurrentUsagePricingRates(table);
+    try {
+      const state = makeCodexTurnTokenUsageState();
+      state.activeTurnId = "turn";
+      accumulateCodexTurnTokenUsage(state, "turn", {
+        total: { ...breakdown(1000, 200, 500) },
+        last: { ...breakdown(1000, 200, 500) },
+        modelContextWindow: 200000,
+      } as never);
+      const usage = completeCodexTurnTokenUsage(state, "turn", true, "gpt-5.2");
+      expect(usage.usageStatus).toBe("complete");
+      expect(usage.costSource).toBe("priced");
+      expect(usage.pricingModel).toBe("gpt-5.2");
+      expect(usage.estimatedCostUsd).toBeCloseTo(0.002, 8);
+    } finally {
+      setCurrentUsagePricingRates(new Map());
+    }
   });
 });
