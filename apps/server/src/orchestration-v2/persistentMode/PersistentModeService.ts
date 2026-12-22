@@ -1149,6 +1149,7 @@ export const make = Effect.gen(function* () {
               lastError: outcome.blockerReason,
               taskBlockers,
               recoveryAttempts: (session.recoveryAttempts ?? 0) + 1,
+              transitionReason: "continuing_after_blocked_task",
               checkpoints: [
                 ...baseAfterTurn.checkpoints.slice(-63),
                 makeCheckpoint(
