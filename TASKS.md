@@ -61,8 +61,8 @@
 ## Remaining / blockers
 
 - No live Codex/Claude/OpenCode persistent-mode runtime verification in this run.
-- Cost per-response/whole-chat/registry versioning/dashboard cost sections are partially wired but not fully complete (no screenshot/DOM runtime capture, no actual reported-charge ingestion, environment attribution unavailable in schema, persistent-mode session id only inferred from runtimeMode).
+- B/C/E partial: durable provider-turn accounting is wired into existing Usage RPC/dashboard with dedupe by `provider_turn_id`, period totals/breakdowns, persistent-vs-normal split, and unknown/partial indicators. Still incomplete for full DoD: actual provider-reported charge ingestion (no source in stored data; field separated), environment/persistent-session attribution when schema lacks explicit fields, full immutable pricing-snapshot/backfill/alias/provenance semantics, and runtime screenshot/DOM capture.
 - Persistent-mode usage statistics not implemented.
 - Workspace mismatch needs a concrete failing repro to change safely.
 - ProjectionStore tests: `pnpm exec vp test run apps/server/src/orchestration-v2/ProjectionStore.test.ts` fails on current committed baseline in this environment (1 file, 9 failed / 67 passed). All 9 failures are `TypeError: statement.stat is not a function` in stat-instrumented tests (node:sqlite). Evidence: Node v24.24.0, repo `package.json` engine requires 26.14.0. Not treated as caused by this run's changes (no ProjectionStore code touched); runtime mismatch is evidenced but root cause should be confirmed on supported Node before changing code.
-- Full server typecheck/lint not fully green in this environment: `vp check` formatting fixed, but lint could not start due `Unknown plugin: 'effecttsgo'` in local config/runtime. Web production build passed. Targeted accounting/pricing/turn-usage tests passed.
+- Full server typecheck/lint not fully green in this environment: formatting fixed, but lint could not start due `Unknown plugin: 'effecttsgo'` in local config/runtime. Web production build passed. Targeted accounting/pricing/turn-usage tests passed.
