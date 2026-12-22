@@ -790,6 +790,7 @@ export const make = Effect.gen(function* () {
               transitionReason: "started_by_user",
               updatedAt: now,
             };
+            yield* clearTimers(input.threadId);
             yield* publish(next);
             yield* scheduleWatchdog(next, nowMs);
 
