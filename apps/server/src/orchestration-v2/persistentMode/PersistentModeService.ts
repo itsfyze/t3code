@@ -41,6 +41,7 @@ import {
   buildPersistentVerificationPrompt,
   compactPersistentContext,
   decidePersistentTurnAction,
+  mapPersistentStatusToLifecyclePhase,
   computeOutputFingerprint,
   computeContinuationFingerprint,
   computeRetryBackoffMs,
@@ -115,6 +116,7 @@ function makeDefaultSession(threadId: ThreadId, nowMs: number): PersistentModeSe
     continuationFingerprint: null,
     recoveryAttempts: 0,
     taskBlockers: [],
+    lifecyclePhase: "DISABLED",
   };
 }
 
@@ -152,9 +154,13 @@ export const make = Effect.gen(function* () {
   const publish = Effect.fn("PersistentModeService.publish")(function* (
     session: PersistentModeSession,
   ) {
-    yield* store.upsert(session);
-    yield* PubSub.publish(updates, session);
-    return session;
+    const withPhase: PersistentModeSession = {
+      ...session,
+      lifecyclePhase: mapPersistentStatusToLifecyclePhase(session.status),
+    };
+    yield* store.upsert(withPhase);
+    yield* PubSub.publish(updates, withPhase);
+    return withPhase;
   });
 
   const readThreadModel = (threadId: ThreadId) =>

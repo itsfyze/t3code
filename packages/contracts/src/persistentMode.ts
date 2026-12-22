@@ -205,6 +205,7 @@ export const PersistentModeSession = Schema.Struct({
     Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
   ),
   taskBlockers: Schema.optional(Schema.Array(Schema.String)),
+  lifecyclePhase: Schema.optional(Schema.String),
 });
 export type PersistentModeSession = typeof PersistentModeSession.Type;
 
