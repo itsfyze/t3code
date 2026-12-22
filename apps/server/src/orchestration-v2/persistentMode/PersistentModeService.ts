@@ -968,7 +968,27 @@ export const make = Effect.gen(function* () {
 
         const run = event.payload;
         if (run.status === "starting" || run.status === "running") {
-          if (session.status === "paused" || session.status === "waiting_for_approval") return;
+          if (session.status === "waiting_for_approval") return;
+          if (session.status === "paused") {
+            // User message priority: a new real user run can resume a paused session.
+            const records = yield* projections
+              .getThreadRecords(event.threadId, ["messages"])
+              .pipe(Effect.option);
+            if (records._tag === "None") return;
+            const message = records.value.messages.find((item) => item.id === run.userMessageId);
+            if (message?.role !== "user" || message.createdBy !== "user" || !message.text.trim())
+              return;
+            // fall through to normal start/preemption path by treating as idle-like resume
+            session = {
+              ...session,
+              status: "idle",
+              pausedAt: null,
+              activeStartedAt: null,
+              lastRunId: null,
+              endReason: null,
+              transitionReason: "resumed_by_new_user_message",
+            };
+          }
           if (session.lastRunId === run.id) return;
           if (session.status === "idle" || isPersistentTerminalStatus(session.status)) {
             const records = yield* projections
