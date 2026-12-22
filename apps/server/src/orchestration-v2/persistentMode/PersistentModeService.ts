@@ -809,6 +809,7 @@ export const make = Effect.gen(function* () {
                 ...next,
                 status: "continuing",
                 updatedAt: now,
+                transitionReason: "start_continuation_queued",
               };
               yield* publish(continuation);
               yield* dispatchPrompt(
