@@ -101,8 +101,8 @@ function AccountAvatar({
           String(account.driver)
         }
         accentColor={account.accentColor}
-        showBadge={Boolean(account.displayName)}
-        indicatorBackground="var(--popover)"
+        showBadge={false}
+        indicatorBackground="var(--background)"
         className={cn("size-5", className)}
         iconClassName="size-4 text-foreground/80"
       />
