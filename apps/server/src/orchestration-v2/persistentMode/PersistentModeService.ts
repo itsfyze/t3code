@@ -59,6 +59,37 @@ import {
   shouldRecoverSessionAsPaused,
 } from "./persistentModePolicy.ts";
 
+function collectGitEvidence(
+  cwd: string | null | undefined,
+): {
+  head: string | null;
+  staged: string | null;
+  unstaged: string | null;
+  untrackedCount: number | null;
+} | null {
+  const B = (globalThis as any).Bun;
+  if (!cwd || !B?.spawnSync) return null;
+  try {
+    const run = (args: string[]) => {
+      const proc = B.spawnSync(["git", ...args], {
+        cwd,
+        stdout: "pipe",
+        stderr: "ignore",
+        stdin: "ignore",
+      });
+      if (proc.exitCode !== 0) return "";
+      return new TextDecoder().decode(proc.stdout).trim();
+    };
+    const head = run(["rev-parse", "HEAD"]) || null;
+    const staged = run(["diff", "--staged", "--no-ext-diff", "--shortstat"]) || "";
+    const unstaged = run(["diff", "--no-ext-diff", "--shortstat"]) || "";
+    const untracked = run(["ls-files", "--others", "--exclude-standard"]);
+    const untrackedCount = untracked ? untracked.split(/\r?\n/).filter(Boolean).length : 0;
+    return { head, staged, unstaged, untrackedCount };
+  } catch {
+    return null;
+  }
+}
 export class PersistentModeService extends Context.Service<
   PersistentModeService,
   {
@@ -1101,11 +1132,23 @@ export const make = Effect.gen(function* () {
           (item) => item.status === "completed",
         ).length;
         const outputHash = computeOutputFingerprint(assistantText);
+        const threadRecord = yield* projections
+          .getThreadRecords(event.threadId, ["thread"] as any)
+          .pipe(Effect.option);
+        const cwd =
+          threadRecord._tag === "Some"
+            ? ((threadRecord.value as any).thread?.worktreePath ??
+              (threadRecord.value as any).thread?.cwd ??
+              null)
+            : null;
+        const gitEvidence = collectGitEvidence(typeof cwd === "string" ? cwd : null);
         const evidenceFingerprint = buildProgressEvidenceFingerprint({
           outputHash,
           planCompletedCount: currentCompleted,
           planTotalCount: outcome.updatedPlan.length,
           verificationSummary: outcome.verificationSummary,
+          git: gitEvidence,
+          artifactKeys: [session.planAnchorMarkdown ? "plan-anchor" : "no-plan-anchor"],
         });
 
         const meaningfulProgress = hasMeaningfulPersistentProgress({
