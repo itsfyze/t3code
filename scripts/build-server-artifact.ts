@@ -23,6 +23,7 @@ const platformKey = `linux-${arch}` as const;
 const artifactName = `t3-${version}-${platformKey}.tar.gz`;
 const outDir = join(repoRoot, "release", "server");
 const stage = mkdtempSync(join(tmpdir(), "t3-headless-"));
+const deployDir = join(stage, "deploy");
 
 function run(command: string, args: string[], cwd = repoRoot) {
   const r = spawnSync(command, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
@@ -30,18 +31,21 @@ function run(command: string, args: string[], cwd = repoRoot) {
 }
 
 run("pnpm", ["--filter", "t3", "run", "build:bundle"]);
+// Self-contained file bundle (includes prod node_modules); still requires Node 22+ on host.
+run("pnpm", ["--filter", "t3", "--prod", "deploy", deployDir]);
 
 const stem = artifactName.replace(/\.tar\.gz$/, "");
 const root = join(stage, stem);
 mkdirSync(root, { recursive: true });
-cpSync(join(repoRoot, "apps/server/dist"), join(root, "dist"), { recursive: true });
-cpSync(join(repoRoot, "apps/server/package.json"), join(root, "package.json"));
+for (const name of ["dist", "node_modules", "package.json"]) {
+  const src = join(deployDir, name);
+  if (existsSync(src)) cpSync(src, join(root, name), { recursive: true });
+}
 for (const file of ["LICENSE", "README.md"]) {
   const src = join(repoRoot, file);
   if (existsSync(src)) cpSync(src, join(root, file));
 }
 
-// Pinned-runtime-compatible entrypoint (Node-based headless runtime; requires Node 22+ on host).
 const launcher = [
   "#!/usr/bin/env bash",
   "set -euo pipefail",
@@ -98,7 +102,7 @@ if [[ "$NODE_MAJOR" -lt 22 ]]; then
 fi
 
 mkdir -p "$PREFIX" "$BIN_DIR"
-cp -R dist package.json "$PREFIX/"
+cp -R dist node_modules package.json "$PREFIX/"
 [[ -f README.md ]] && cp README.md "$PREFIX/" || true
 [[ -f LICENSE ]] && cp LICENSE "$PREFIX/" || true
 [[ -f t3 ]] && cp t3 "$PREFIX/" && chmod +x "$PREFIX/t3" || true
@@ -166,7 +170,7 @@ try { chmodSync(join(root, "uninstall.sh"), 0o755); } catch {}
 mkdirSync(outDir, { recursive: true });
 const outPath = join(outDir, artifactName);
 try { rmSync(outPath, { force: true }); } catch {}
-const tar = spawnSync("tar", ["-czf", outPath, "-C", stage, stem], { stdio: "inherit", shell: process.platform === "win32" });
+const tar = spawnSync("tar", ["--dereference", "-czf", outPath, "-C", stage, stem], { stdio: "inherit", shell: process.platform === "win32" });
 if (tar.status !== 0) {
   console.error("Failed to create tar.gz archive.");
   process.exit(tar.status ?? 1);
@@ -175,3 +179,4 @@ rmSync(stage, { recursive: true, force: true });
 const hash = createHash("sha256").update(readFileSync(outPath)).digest("hex");
 writeFileSync(join(outDir, "SHA256SUMS"), `${hash} *${artifactName}\n`);
 console.log(outPath);
+
