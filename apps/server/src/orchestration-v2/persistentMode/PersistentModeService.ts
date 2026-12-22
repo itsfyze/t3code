@@ -584,6 +584,10 @@ export const make = Effect.gen(function* () {
             yield* interruptActiveRun(input.threadId, "disabled_by_user");
           }
         } else {
+          if (goalChanged) {
+            yield* clearTimers(input.threadId);
+            yield* interruptActiveRun(input.threadId, "goal_revised");
+          }
           yield* scheduleWatchdog(next, nowMs);
         }
         return yield* publish(next);
@@ -1031,9 +1035,10 @@ export const make = Effect.gen(function* () {
             });
             return;
           }
-          // New user/prioritized run takes precedence: cancel stale retry continuations.
+          // New user/prioritized run takes precedence: cancel stale retry/queued continuations.
           yield* FiberMap.remove(retryTimers, event.threadId);
           yield* FiberMap.remove(watchdogs, event.threadId);
+          yield* interruptActiveRun(event.threadId, "user_message_preempted");
           const goalChangedByRun = Boolean(firstUserText && firstUserText !== session.objective);
           const next: PersistentModeSession = {
             ...session,
