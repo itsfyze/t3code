@@ -510,6 +510,54 @@ export function evaluatePersistentTurnOutcome(
   };
 }
 
+export interface PersistentTurnDecisionInput {
+  readonly outcome: PersistentTurnOutcome;
+  readonly hasIndependentWork: boolean;
+  readonly verifyBeforeComplete: boolean;
+  readonly alreadyVerified: boolean;
+  readonly hasVerificationEvidence: boolean;
+  readonly runtimeLimitReached: boolean;
+  readonly stagnated: boolean;
+}
+
+export type PersistentTurnDecision =
+  | { readonly action: "complete" }
+  | { readonly action: "verify" }
+  | {
+      readonly action: "continue";
+      readonly reason:
+        | "blocked_task_has_independent_work"
+        | "continue"
+        | "malformed_status"
+        | "missing_terminal_status";
+    }
+  | { readonly action: "pause_stalled" }
+  | { readonly action: "fail_blocked" }
+  | { readonly action: "runtime_limit_reached" };
+
+/** Centralized turn-end decision. Pure and deterministic for testability. */
+export function decidePersistentTurnAction(
+  input: PersistentTurnDecisionInput,
+): PersistentTurnDecision {
+  if (input.runtimeLimitReached) return { action: "runtime_limit_reached" };
+  if (input.outcome.signal === "blocked") {
+    return input.hasIndependentWork
+      ? { action: "continue", reason: "blocked_task_has_independent_work" }
+      : { action: "fail_blocked" };
+  }
+  if (input.outcome.signal === "complete") {
+    if (input.verifyBeforeComplete && !input.alreadyVerified) return { action: "verify" };
+    if (input.verifyBeforeComplete && input.alreadyVerified && !input.hasVerificationEvidence)
+      return { action: "verify" };
+    return { action: "complete" };
+  }
+  if (input.stagnated) return { action: "pause_stalled" };
+  if (input.outcome.malformedStatus) return { action: "continue", reason: "malformed_status" };
+  return {
+    action: "continue",
+    reason: input.outcome.statusSource === "none" ? "missing_terminal_status" : "continue",
+  };
+}
 /** Detect unproductive repetition / stagnation across consecutive iterations. */
 export function detectStagnation(input: {
   readonly previousHash: string | null;

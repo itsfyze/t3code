@@ -275,4 +275,93 @@ describe("persistentModePolicy", () => {
     expect(a).toBe(b);
     expect(c).not.toBe(a);
   });
+  it("decides turn-end actions deterministically", async () => {
+    const { decidePersistentTurnAction } = await import("./persistentModePolicy.ts");
+    const baseOutcome = {
+      signal: "continue" as const,
+      updatedPlan: [],
+      blockerReason: null,
+      verificationSummary: null,
+      summary: "x",
+      statusSource: "xml_tag" as const,
+      malformedStatus: false,
+    };
+    expect(
+      decidePersistentTurnAction({
+        outcome: baseOutcome,
+        hasIndependentWork: false,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }).action,
+    ).toBe("continue");
+    expect(
+      decidePersistentTurnAction({
+        outcome: { ...baseOutcome, signal: "complete" },
+        hasIndependentWork: false,
+        verifyBeforeComplete: true,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }).action,
+    ).toBe("verify");
+    expect(
+      decidePersistentTurnAction({
+        outcome: { ...baseOutcome, signal: "complete", verificationSummary: "ok" },
+        hasIndependentWork: false,
+        verifyBeforeComplete: true,
+        alreadyVerified: true,
+        hasVerificationEvidence: true,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }).action,
+    ).toBe("complete");
+    expect(
+      decidePersistentTurnAction({
+        outcome: { ...baseOutcome, signal: "blocked", blockerReason: "x" },
+        hasIndependentWork: true,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }),
+    ).toEqual({ action: "continue", reason: "blocked_task_has_independent_work" });
+    expect(
+      decidePersistentTurnAction({
+        outcome: { ...baseOutcome, signal: "blocked", blockerReason: "x" },
+        hasIndependentWork: false,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: false,
+      }).action,
+    ).toBe("fail_blocked");
+    expect(
+      decidePersistentTurnAction({
+        outcome: baseOutcome,
+        hasIndependentWork: false,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: true,
+        stagnated: false,
+      }).action,
+    ).toBe("runtime_limit_reached");
+    expect(
+      decidePersistentTurnAction({
+        outcome: baseOutcome,
+        hasIndependentWork: false,
+        verifyBeforeComplete: false,
+        alreadyVerified: false,
+        hasVerificationEvidence: false,
+        runtimeLimitReached: false,
+        stagnated: true,
+      }).action,
+    ).toBe("pause_stalled");
+  });
 });
