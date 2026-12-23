@@ -348,6 +348,32 @@ export const make = Effect.gen(function* () {
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     const meta = `<!-- persistence:origin=persistence session=${current.persistenceSessionId ?? "unknown"} iteration=${current.iteration} generation=${current.generation ?? 0} goalRevision=${current.goalRevision ?? 0} reason=${reason.replace(/[^a-zA-Z0-9_.:-]/g, "_")} ts=${nowMs} -->`;
     const taggedText = `${meta}\n${text}`;
+
+    // Prefer native active steering when a run is already active and provider supports it.
+    // Otherwise fall back to guarded queue-after-active dispatch (engine applies capability policy).
+    let dispatchMode:
+      | { type: "queue_after_active" }
+      | { type: "steer_active"; targetRunId: RunId } = {
+      type: "queue_after_active",
+    };
+    if (current.lastRunId && current.modelSelection) {
+      const activeRun = yield* projections.getThreadRecords(threadId, ["runs"]).pipe(
+        Effect.map((records) =>
+          records.runs.find((run) => run.id === current.lastRunId && run.status === "running"),
+        ),
+        Effect.catch(() => Effect.undefined),
+      );
+      if (activeRun) {
+        const caps = yield* adapters.get(current.modelSelection.instanceId).pipe(
+          Effect.flatMap((adapter) => adapter.getCapabilities()),
+          Effect.catch(() => Effect.undefined),
+        );
+        if (caps?.turns.supportsActiveSteering) {
+          dispatchMode = { type: "steer_active", targetRunId: current.lastRunId };
+        }
+      }
+    }
+
     yield* engine
       .dispatch({
         type: "message.dispatch",
@@ -357,7 +383,7 @@ export const make = Effect.gen(function* () {
         text: taggedText,
         attachments: [],
         ...(current.modelSelection ? { modelSelection: current.modelSelection } : {}),
-        dispatchMode: { type: "queue_after_active" },
+        dispatchMode,
         createdBy: "agent",
         creationSource: "server",
       })
