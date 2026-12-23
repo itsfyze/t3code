@@ -142,7 +142,7 @@ export function buildManifestFromSettings(args: {
     schemaVersion: 1 as const,
     syncGroupId: args.syncGroupId,
     revision: args.revision,
-    issuedAt: args.issuedAt ?? DateTime.formatIso(DateTime.unsafeMake(Date.now())),
+    issuedAt: args.issuedAt ?? DateTime.formatIso(DateTime.makeUnsafe(Date.now())),
     primaryEnvironmentId: args.primaryEnvironmentId,
     portable,
   };

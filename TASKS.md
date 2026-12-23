@@ -119,3 +119,10 @@ ative-goal engine dispatches /goal <objective> (and /goal resume) and does NOT r
   - Updated tests to cover stable checksum across issuedAt changes and stable status/revision (no false churn) (pps/server/src/environmentSync.test.ts, pps/server/src/environmentSync.service.test.ts).
   - Verification: p test run apps/server/src/environmentSync.test.ts apps/server/src/environmentSync.service.test.ts PASS (2 files, 8 tests).
 - Remaining gaps (honest): native-goal engine needs live provider verification (Codex/Antigravity /goal path) and fuller UI wiring for per-thread engine selection in the pill; persistent turn-completion handling for native-goal mode still relies on native goal lifecycle (no V2 completion loop) and needs runtime verification; cost/pricing snapshots-overrides/actual-charge ingestion/mode filters still incomplete; workspace regression test not added in this run; Windows installer and Linux desktop packaging remain blocked by host prerequisites (missing VS Build Tools / Windows-host linux desktop build constraint); no live Ubuntu env-sync deployment (deferred).
+
+## 2026-12-22 (follow-up: V3 wiring + workspace regression test)
+
+- Wired engine into web hook configure/control payloads and pill display (engine now passed from defaults; pill shows resolved/configured engine). Server/web typechecks pass after fix.
+- Added workspace CWD regression test/helper: esolveThreadWorkspaceCwd() + workspaceCwd.test.ts (3 tests pass). ProviderTurnStartService now uses helper for execution CWD resolution (prefers thread worktree, falls back to project root). 
+- Verification: ffect-tsgo tsc --noEmit -p apps/server/tsconfig.json PASS; ffect-tsgo tsc --noEmit -p apps/web/tsconfig.json PASS; p test run apps/server/src/orchestration-v2/workspaceCwd.test.ts PASS (3 tests).
+- Remaining blockers unchanged: live native-goal runtime verification, full cost snapshot/override/mode-filter attribution, per-session stats attribution, env-sync full local-fixture E2E, DOM screenshots, full builds on Node 26.14.0, and Windows/Linux desktop packaging host prerequisites.
