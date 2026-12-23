@@ -1295,10 +1295,8 @@ export const make = Effect.gen(function* () {
           hasIndependentWork,
           verifyBeforeComplete: baseAfterTurn.config.verifyBeforeComplete,
           alreadyVerified: session.verified,
-          hasVerificationEvidence:
-            outcome.verificationSummary !== null ||
-            (session.lastVerificationResult !== null &&
-              session.lastVerificationResult !== undefined),
+          // Require fresh verification evidence from the verification/completion turn.
+          hasVerificationEvidence: outcome.verificationSummary !== null,
           runtimeLimitReached: runtimeLimitReachedNow,
           stagnated: stagnation.stagnated,
         });

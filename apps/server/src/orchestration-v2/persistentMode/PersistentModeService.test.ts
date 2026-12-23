@@ -227,4 +227,64 @@ it.layer(testLayer)("Persistent Mode watchdog", (it) => {
       );
     }),
   );
+
+  it.effect("restart recovery pauses active session without dispatching continuation", () =>
+    Effect.gen(function* () {
+      const storeSvc = yield* PersistentModeStore.PersistentModeStore;
+      const service = yield* PersistentModeService.PersistentModeService;
+      const threadId = ThreadId.make("thread:persistent-mode-restart");
+      yield* storeSvc.upsert({
+        threadId,
+        status: "running",
+        config: {
+          enabled: true,
+          preset: "unlimited",
+          customDuration: null,
+          maxRuntimeMs: null,
+          verifyBeforeComplete: false,
+          autoCompact: true,
+          maxConsecutiveFailures: 3,
+          stagnationThreshold: 3,
+          verifyCommand: null,
+        },
+        objective: "Recover me",
+        acceptanceCriteria: [],
+        plan: [],
+        activeElapsedMs: 1000,
+        activeStartedAt: "2026-12-22T00:00:00.000Z",
+        wallClockStartedAt: "2026-12-22T00:00:00.000Z",
+        pausedAt: null,
+        iteration: 2,
+        verified: false,
+        consecutiveFailures: 0,
+        stagnationCount: 0,
+        lastOutputHash: "abc",
+        lastRunId: null,
+        lastError: null,
+        rateLimitResetAt: null,
+        compactionSummary: null,
+        userInstructions: [],
+        checkpoints: [],
+        providerCompatibility: null,
+        updatedAt: "2026-12-22T00:00:00.000Z",
+        completedAt: null,
+        endReason: null,
+        persistenceSessionId: "ps-restart",
+        generation: 1,
+        goalRevision: 0,
+        originalObjective: "Recover me",
+        lastProgressAt: null,
+        lastVerificationResult: null,
+        continuationFingerprint: null,
+        recoveryAttempts: 0,
+        taskBlockers: [],
+        lifecyclePhase: "RUNNING",
+      });
+      yield* service.recoverOnStartup();
+      const recovered = yield* service.get(threadId);
+      assert.equal(recovered?.status, "paused");
+      assert.equal(recovered?.activeStartedAt, null);
+      assert.equal(recovered?.transitionReason, "recovered_after_restart");
+    }),
+  );
 });
