@@ -3,6 +3,7 @@ import {
   DEFAULT_PERSISTENT_MODE_CONFIG,
   IsoDateTime,
   ThreadId,
+  parseGoalCommand,
   type PersistentModeSession,
 } from "@t3tools/contracts";
 import {
@@ -23,6 +24,7 @@ import {
   isTransientProviderErrorMessage,
   pauseActiveClock,
   remainingRuntimeMs,
+  resolvePersistentEngine,
   shouldRecoverSessionAsPaused,
 } from "./persistentModePolicy.ts";
 
@@ -71,6 +73,49 @@ describe("persistentModePolicy", () => {
     expect(groq.supportsSubagents).toBe(false);
     expect(assessPersistentModeCompatibility("nvidia").level).toBe("continuation");
     expect(assessPersistentModeCompatibility("ollama").level).toBe("continuation");
+  });
+
+  it("keeps ordinary /goal command parsing independent from persistent mode engine", () => {
+    expect(parseGoalCommand({ text: "/goal ship it" })).toMatchObject({
+      type: "set",
+      objective: "ship it",
+    });
+    expect(parseGoalCommand({ text: "/goal clear" })).toEqual({ type: "clear" });
+    expect(parseGoalCommand({ text: "/goal resume" })).toEqual({ type: "resume" });
+    expect(parseGoalCommand({ text: "not a command" })).toBeNull();
+  });
+
+  it("resolves V3 engine selection (automatic/native-goal/compatibility) with safe fallback", () => {
+    const codex = assessPersistentModeCompatibility("codex");
+    const groq = assessPersistentModeCompatibility("groq");
+
+    expect(resolvePersistentEngine("automatic", codex)).toMatchObject({
+      requested: "automatic",
+      resolved: "native-goal",
+    });
+    expect(resolvePersistentEngine("native-goal", codex)).toMatchObject({
+      requested: "native-goal",
+      resolved: "native-goal",
+    });
+    expect(resolvePersistentEngine("compatibility", codex)).toMatchObject({
+      requested: "compatibility",
+      resolved: "compatibility",
+    });
+
+    // Groq has no native goal support but supports continuation: automatic/compat use compatibility.
+    expect(resolvePersistentEngine("automatic", groq)).toMatchObject({
+      requested: "automatic",
+      resolved: "compatibility",
+    });
+    expect(resolvePersistentEngine("compatibility", groq)).toMatchObject({
+      requested: "compatibility",
+      resolved: "compatibility",
+    });
+    // Native goal requested but unavailable falls back to compatibility when continuation exists.
+    expect(resolvePersistentEngine("native-goal", groq)).toMatchObject({
+      requested: "native-goal",
+      resolved: "compatibility",
+    });
   });
 
   it("evaluates continue, complete, blocked, and plan updates", () => {
