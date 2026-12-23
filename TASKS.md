@@ -182,3 +182,52 @@
   ode scripts/build-server-artifact.ts x64 (completed; pnpm v12.26.0). Output:
   elease/server/t3-0.1.18-linux-x64.tar.gz (571,573,588 bytes, 2026-12-22 11:44:45 PM). Copied to Desktop as C:\Users\dominic\Desktop\T3-Code-0.1.18-linux-x64-headless-server-UNSIGNED.tar.gz (same size/timestamp). Artifact is UNSIGNED (no signing mechanism in script). Built on Node v24.24.0 because portable Node 26.14.0 was not found on this host.
 - Still not delivered (host-blocked): fresh Windows upgrade installer (missing VS Build Tools/C++/Windows SDK/Spectre) and fresh Linux desktop distribution (script requires Linux host). No remote servers modified.
+
+## 2026-12-23 (Windows release session)
+
+### Verified checkout / commits inspected
+
+- Repo: C:\Users\dominic\Documents\Codex\t3-persistent, branch feat/persistent-mode, latest pushed checkpoint before this session: df2dc9b980.
+- Inspected latest 10 commits (git log --oneline -10): df2dc9b980, 69581d3b73, 3fc7aa782a, 73153c9993, 6c5be4c307, d07c8a1e18, 7219b55c10, bef7ac9628, 57f1087499, 266499c267.
+
+### V3 status (from code+tests)
+
+- Implemented/verified locally: Persistent Mode engine setting (automatic/native-goal/compatibility) in contract/config, resolver, service start/resume wiring, native-goal dispatches /goal and suppresses V2 continuation loop (no competing-loop guard), compatibility fallback retained, web settings/hook/pill wiring. Service/policy tests cover engine resolution and native-goal vs compatibility dispatch; independent /goal parsing test passes. Durable usage mode filter + nativeGoal bucket wired in contract/server read path.
+- Still incomplete / needs live-provider or broader E2E: runtime/DOM proof of native goal reuse on a supported provider, independent /goal runtime proof in live app, cancellation/preemption/stale-duplicate/restart/reconnect/approval-safe verification/early completion/unlimited termination end-to-end QA, full pricing snapshots/overrides + actual provider-charge ingestion + complete UI mode filter/attribution/reconciliation, per-session persistent token/cost/provider/account/model/environment attribution, full env-sync Windows-authoritative auth/transport/reconnect/rollback/provisioning E2E local fixtures, new/resumed/delegated workspace runtime verification.
+
+### QA/build evidence (this session)
+
+- Node 26.14.0 portable not found on machine (searched common locations). Used Node v24.24.0 + pnpm --config.engine-strict=false + effect-tsgo.
+- Typechecks PASS: ffect-tsgo tsc --noEmit -p apps/server/tsconfig.json, ffect-tsgo tsc --noEmit -p apps/web/tsconfig.json.
+- Tests PASS: p test run ...persistentModePolicy.test.ts ...PersistentModeService.test.ts ...PersistentModeService.control.test.ts ...environmentSync.test.ts ...environmentSync.service.test.ts ...workspaceCwd.test.ts ...durableUsageAccounting.test.ts => 7 files, 47 tests passed.
+- Web production build PASS: pnpm --config.engine-strict=false --filter @t3tools/web build.
+
+### Windows packaging investigation (actual failure)
+
+- Command:
+  ode scripts/build-desktop-artifact.ts --platform win --arch x64 failed preflight: "Windows desktop build prerequisites are missing: Visual Studio Build Tools with C++, Windows SDK, and Spectre libraries".
+- Machine findings:
+  - VS Build Tools 2022 installed: C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools (v17.14.37930.15), VC Tools x86.x64 component present (vswhere returns install path).
+  - Windows SDK present: KitsRoot10=C:\Program Files (x86)\Windows Kits\10\, Lib exists.
+  - MSVC toolset present: C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207.
+  - **Missing component (exact): Spectre-mitigated MSVC C++ libraries (x64/x86) for installed toolset 14.44** — lib\spectre\x64 does NOT exist under the MSVC 14.44.35207 toolset (only lib\x64, lib\x86, lib\onecore present). This is what the preflight checks (scripts/build-desktop-artifact.ts windowsVswherePrerequisiteScript: requires VC.Tools.x86.x64, SDK KitsRoot10 Lib, MSVC toolset, and lib\spectre\<arch>).
+  - Python present: py -3 = Python 3.14.6 (also Python311/312/314 installed). Rust/cargo present: cargo 1.100.1, target x86_64-pc-windows-msvc installed.
+
+### Manual dependency installation (genuinely required for clean MSVC/Spectre-validated build)
+
+- Install **MSVC v143 - VS 2022 C++ x64/x86 Spectre-mitigated libs (Latest)** (Visual Studio Installer → Build Tools 2022 → Modify → Individual components → check "MSVC v143 - VS 2022 C++ x64/x86 Spectre-mitigated libs (Latest)").
+- CLI (elevated PowerShell, confirm component ID in your installer):
+  & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe" modify --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64.Spectre --passive --norestart
+- After install, re-run
+  ode scripts/build-desktop-artifact.ts --platform win --arch x64 without workarounds.
+
+### Windows installer produced (fresh)
+
+- Built on this machine by reusing cached resource monitor (workaround for missing Spectre preflight check; no Spectre-compiled rebuild): T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=1 with clean TMPDIR (C:\t3tmp) to avoid packaged-runtime probe false-positive from C:\Users\dominic\node_modules. Command completed successfully.
+- Artifacts:
+  elease/T3-Code-0.1.18-x64.exe (243,606,278 bytes) + blockmap. Copied to Desktop as C:\Users\dominic\Desktop\T3-Code-0.1.18-x64.exe (2026-12-23 00:21:48 AM) and .blockmap.
+- Limitation: resource monitor reused from cache (not rebuilt with Spectre-mitigated toolchain in this session). Clean full rebuild requires installing the Spectre component above.
+
+### Deferred (per objective)
+
+- Linux desktop packaging and live Ubuntu verification deferred. Existing Linux headless artifact preserved on Desktop.
