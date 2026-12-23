@@ -256,3 +256,22 @@
 - Desktop installer: existing fresh Desktop installer verified present (C:\Users\dominic\Desktop\T3-Code-0.1.18-x64.exe, 243,606,278 bytes, 2026-12-23 00:21:48 AM) + blockmap; no code changes required rebuild. Not re-run interactively (no UI automation of NSIS installer); build validated Windows payload (400 files, 29 sidecar natives).
 - Node 26.14.0: not found on disk (searched). Used Node v24.24.0.
 - External/runtime-only limits remain: live supported-provider V3 runtime proof (native goal /goal on supported provider, cancellation/preemption/stale-duplicate/restart/reconnect/approval-safe verification/early-completion/unlimited-termination with real provider), actual provider-charge ingestion from live providers, full interactive DOM with seeded durable usage rows, clean Spectre-rebuilt resource monitor (missing MSVC v143 x64/x86 Spectre-mitigated libs for 14.44.35207), Linux desktop packaging/live Ubuntu.
+
+### Validation matrix (local evidence)
+
+- Persistent Mode V3 native goal execution where supported, no competing continuation loops: PASS (code) + PASS fixtures PersistentModeService.test.ts (native-goal dispatches /goal and suppresses V2 continuation loop; compatibility retains V2 fallback) / persistentModePolicy.test.ts engine resolution.
+- Ordinary /goal remains independently functional: PASS (persistentModePolicy.test.ts keeps ordinary /goal command parsing independent; no Orchestrator/adapter command-path changes).
+- Engine selection Automatic/Native Goal/Compatibility behaves correctly: PASS fixtures (policy resolver) + DOM evidence (isolated paired server settings UI shows Engine selector default Automatic with native-goal/compatibility description; Playwright screenshot).
+- Disabling Persistent Mode stops internal directives/automatic continuations: PASS fixtures (PersistentModeService.control.test.ts / policy turn-end/dispatch guards).
+- Duration is maximum allowance, not target: PASS fixtures (nforces runtime limits against active working time, not paused time).
+- Completion/cancellation/preemption/restart recovery/verification: PASS fixtures (completion guard/verification, stale callback/generation mismatch, preemption, restart recovery, duplicate-completion guard, malformed terminal status continues).
+- API-equivalent response costs/conversation totals/Usage analytics across app (not just persistent): PASS code+fixtures+UI build (durable usage modeFilter normal/persistent/native-goal/unknown; actual-vs-estimated/pricingVersion fields; Usage page mode filter/actual-reported/attribution/provider+account+model+environment+session panels; web build/typecheck pass; usage unit tests pass).
+- Persistent statistics/historical accounting durable/accurate: PASS code+fixtures (persistent_mode_session_stats durable windows; usage durable accounting windows all-time/7/30/today). Full interactive seeded DOM rows not rendered without seeded DB rows.
+- Existing account isolation/usage rings/pacing indicators/theme/provider integrations/preferences intact: PASS (no removals; targeted regression/build/typecheck pass; theme/preferences code untouched).
+- Workspace selection and Environment Sync local regression tests: PASS (workspaceCwd.test.ts new/resumed/delegated/persisted worktree; env-sync service tests incl. provisioning/auth/tamper/reconnect/rollback/local-only preservation).
+
+### Installer / toolchain
+
+- Fresh Windows installer on Desktop: C:\Users\dominic\Desktop\T3-Code-0.1.18-x64.exe (243,606,278 bytes, 2026-12-23 00:21:48 AM) + blockmap. Built this session from this codebase; Windows payload validated (400 files, 29 sidecar natives). Not interactively executed (NSIS UI) but artifact is fresh and validated; no rebuild required.
+- Spectre/cached resource monitor: missing **MSVC v143 - VS 2022 C++ x64/x86 Spectre-mitigated libs (Latest)** for MSVC 14.44.35207 (lib\spectre\x64 absent). Workaround used T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=1 (cached resource monitor reused, not Spectre-rebuilt). Clean rebuild requires installing Spectre component (command recorded above).
+- Node 26.14.0: not found on disk. Verification used Node v24.24.0.
