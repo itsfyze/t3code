@@ -276,3 +276,9 @@
 - Spectre/cached resource monitor: missing **MSVC v143 - VS 2022 C++ x64/x86 Spectre-mitigated libs (Latest)** for MSVC 14.44.35207 (lib\spectre\x64 absent). Workaround used T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=1 (cached resource monitor reused, not Spectre-rebuilt). Clean rebuild requires installing Spectre component (command recorded above).
 - Node 26.14.0: not found on disk. Verification used Node v24.24.0.
 - Seeded DOM attempt (isolated server): inserted deterministic persistent_mode_session_stats rows into temp state DB and loaded /usage via paired Playwright session; persistent stats section did not render in that run (likely requires server-side summary shape/conditions beyond raw row insert). Control-flow behavior remains verified by deterministic service/policy fixtures and code inspection.
+
+## 2026-12-23 (Node 26.14.0 portable recovery + verification)
+
+- Recovered portable Node 26.14.0 from official distribution (already downloaded): C:\Users\dominic\AppData\Local\Temp\opencode\node26\node-v26.14.0-win-x64\node.exe (26.14.0, official nodejs.org win-x64 zip). Isolated; no global system settings modified.
+- Verification under Node 26.14.0 (PATH-prepended, pnpm --config.engine-strict=false): ffect-tsgo tsc --noEmit -p apps/server/tsconfig.json PASS; ffect-tsgo tsc --noEmit -p apps/web/tsconfig.json PASS; targeted p test run (persistentModePolicy/PersistentModeService/PersistentModeService.control/environmentSync.test/environmentSync.service/workspaceCwd/durableUsageAccounting) PASS (**7 files, 50 tests**).
+- Remaining local gap (not completed this turn): full projection-backed integration fixture harness + deterministic mock-provider Playwright DOM flow harness for seeded usage/persistent-stats panels and /goal lifecycle UI. Existing deterministic service/policy fixtures and isolated paired DOM engine-selector evidence remain valid; no fake data was added.
