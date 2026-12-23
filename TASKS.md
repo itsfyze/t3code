@@ -168,3 +168,10 @@
 - Windows build host with VS Build Tools + C++ + Windows SDK + Spectre libraries for Windows installer.
 - Linux host for Linux desktop packaging.
 - Real provider/runtime environment for native-goal live QA (and any provider credentials only if user provides/authorizes).
+
+## 2026-12-22 (packaging follow-up)
+
+- Attempted fresh Linux headless build:
+  ode scripts/build-server-artifact.ts x64 (Node v24.24.0, no portable Node 26.14.0 found). Command produced no captured stdout and left
+  elease/server/t3-0.1.18-linux-x64.tar.gz at 0 bytes; restored intact previous artifact from Desktop (T3-Code-0.1.18-linux-x64-headless-server-UNSIGNED.tar.gz, 571,562,524 bytes, 2026-12-22 10:13:12 PM) back to
+  elease/server/t3-0.1.18-linux-x64.tar.gz. Desktop artifact was not overwritten. No fresh Windows installer/Linux desktop artifact produced (toolchain/host blockers unchanged).
