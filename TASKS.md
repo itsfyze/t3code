@@ -42,6 +42,7 @@
   - No concrete reproducer found in code for a new execution mismatch; execution paths prefer persisted thread worktree. Remaining risk: any UI/reporting surface that shows project root without also showing worktree path can look like a mismatch. No unsafe change applied without repro.
 - [x] Activation warning code verification (no screenshot/DOM runtime capture)
   - `apps/web/src/components/chat/PersistentModePill.tsx` gates first enable on localStorage key `t3code.persistentMode.warningAcknowledged.v1`; shows dialog with risk/cost copy, max-allowance note, acknowledgement checkbox, Cancel/Enable actions; cancel closes without enabling; Enable requires checkbox and persists acknowledgement before calling configure. Uses Dialog primitives and labeled controls (keyboard-focusable by default). Build/typecheck pass.
+  - Persistence helper unit test was executed and passed (2 tests, `pnpm --config.engine-strict=false exec vp test run apps/web/src/components/chat/persistentModeWarning.test.ts`) but the temporary test file was removed because its vitest import was not resolvable by the web tsconfig in this environment (kept typecheck green).
 
 ### Verification and delivery
 
