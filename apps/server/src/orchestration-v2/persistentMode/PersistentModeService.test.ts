@@ -288,6 +288,104 @@ it.layer(testLayer)("Persistent Mode watchdog", (it) => {
     }),
   );
 
+  it.effect("native-goal engine dispatches /goal and suppresses V2 continuation loop", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projection = yield* ProjectionStore.ProjectionStoreV2;
+      const service = yield* PersistentModeService.PersistentModeService;
+      const threadId = ThreadId.make("thread:persistent-mode-native-goal");
+
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("persistent-mode:native-goal:thread-create"),
+        threadId,
+        projectId: ProjectId.make("project:persistent-mode"),
+        title: "Persistent Mode native goal test",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        engine: "native-goal",
+        objective: "Ship V3 safely",
+      });
+      yield* service.control({
+        threadId,
+        action: "start",
+        objective: "Ship V3 safely",
+        engine: "native-goal",
+      });
+      yield* TestClock.adjust(0);
+      yield* TestClock.adjust("5 seconds");
+
+      const session = yield* service.get(threadId);
+      assert.equal(session?.resolvedEngine, "native-goal");
+      assert.equal(session?.config.engine, "native-goal");
+
+      const records = yield* projection.getThreadRecords(threadId, ["messages"]);
+      const texts = records.messages.map((m) => m.text);
+      assert.equal(texts.some((t) => t.includes("/goal Ship V3 safely")), true);
+      assert.equal(texts.some((t) => t.includes("[Persistent Mode. Iteration")), false);
+      // No competing V2 continuation loop messages.
+      assert.equal(texts.filter((t) => t.includes("<!-- persistence:origin=persistence")).length <= 1, true);
+    }),
+  );
+
+  it.effect("compatibility engine retains V2 continuation dispatch (no /goal command)", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projection = yield* ProjectionStore.ProjectionStoreV2;
+      const service = yield* PersistentModeService.PersistentModeService;
+      const threadId = ThreadId.make("thread:persistent-mode-compat");
+
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("persistent-mode:compat:thread-create"),
+        threadId,
+        projectId: ProjectId.make("project:persistent-mode"),
+        title: "Persistent Mode compat test",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        engine: "compatibility",
+        objective: "Ship V3 safely",
+      });
+      yield* service.control({
+        threadId,
+        action: "start",
+        objective: "Ship V3 safely",
+        engine: "compatibility",
+      });
+      yield* TestClock.adjust(0);
+
+      const session = yield* service.get(threadId);
+      assert.equal(session?.resolvedEngine, "compatibility");
+
+      const records = yield* projection.getThreadRecords(threadId, ["messages"]);
+      const texts = records.messages.map((m) => m.text);
+      assert.equal(texts.some((t) => t.includes("/goal Ship V3 safely")), false);
+      assert.equal(texts.some((t) => t.includes("[Persistent Mode. Iteration")), true);
+    }),
+  );
+
   it.effect("persists durable stats rows idempotently by session id", () =>
     Effect.gen(function* () {
       const storeSvc = yield* PersistentModeStore.PersistentModeStore;
