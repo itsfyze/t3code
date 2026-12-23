@@ -107,10 +107,12 @@
 ## 2026-12-22 (this run, V3 engine + env-sync correctness)
 
 - Persistent Mode V3 (partial but real):
-  - Added ngine setting to persistent mode contract/config (utomatic | native-goal | compatibility, default automatic) and optional esolvedEngine on session (packages/contracts/src/persistentMode.ts).
-  - Added esolvePersistentEngine() policy resolver (pps/server/src/orchestration-v2/persistentMode/persistentModePolicy.ts).
-  - Wired service to resolve engine on start/resume. 
-ative-goal engine dispatches /goal <objective> (and /goal resume) and does NOT run the V2 continuation loop (prevents competing loops). Compatibility engine retains V2 fallback. dispatchPrompt now blocks non-/goal continuation prompts when resolvedEngine is native-goal (pps/server/src/orchestration-v2/persistentMode/PersistentModeService.ts).
+  - Added ngine setting to persistent mode contract/config (utomatic | native-goal | compatibility, default automatic) and optional
+    esolvedEngine on session (packages/contracts/src/persistentMode.ts).
+  - Added
+    esolvePersistentEngine() policy resolver (pps/server/src/orchestration-v2/persistentMode/persistentModePolicy.ts).
+  - Wired service to resolve engine on start/resume.
+    ative-goal engine dispatches /goal <objective> (and /goal resume) and does NOT run the V2 continuation loop (prevents competing loops). Compatibility engine retains V2 fallback. dispatchPrompt now blocks non-/goal continuation prompts when resolvedEngine is native-goal (pps/server/src/orchestration-v2/persistentMode/PersistentModeService.ts).
   - Web settings now expose Engine (Automatic / Native goal / Compatibility) and persist default in local storage (pps/web/src/components/settings/PersistentModeDefaultsSettings.tsx, pps/web/src/components/chat/usePersistentMode.ts).
   - Ordinary /goal command path was not modified (Orchestrator/CommandPolicy/adapters untouched).
   - Verification: ffect-tsgo tsc --noEmit -p apps/server/tsconfig.json PASS; ffect-tsgo tsc --noEmit -p apps/web/tsconfig.json PASS; p test run apps/server/src/orchestration-v2/persistentMode/persistentModePolicy.test.ts apps/server/src/orchestration-v2/persistentMode/PersistentModeService.test.ts apps/server/src/orchestration-v2/persistentMode/PersistentModeService.control.test.ts PASS (3 files, 27 tests).
@@ -123,6 +125,46 @@ ative-goal engine dispatches /goal <objective> (and /goal resume) and does NOT r
 ## 2026-12-22 (follow-up: V3 wiring + workspace regression test)
 
 - Wired engine into web hook configure/control payloads and pill display (engine now passed from defaults; pill shows resolved/configured engine). Server/web typechecks pass after fix.
-- Added workspace CWD regression test/helper: esolveThreadWorkspaceCwd() + workspaceCwd.test.ts (3 tests pass). ProviderTurnStartService now uses helper for execution CWD resolution (prefers thread worktree, falls back to project root). 
+- Added workspace CWD regression test/helper:
+  esolveThreadWorkspaceCwd() + workspaceCwd.test.ts (3 tests pass). ProviderTurnStartService now uses helper for execution CWD resolution (prefers thread worktree, falls back to project root).
 - Verification: ffect-tsgo tsc --noEmit -p apps/server/tsconfig.json PASS; ffect-tsgo tsc --noEmit -p apps/web/tsconfig.json PASS; p test run apps/server/src/orchestration-v2/workspaceCwd.test.ts PASS (3 tests).
 - Remaining blockers unchanged: live native-goal runtime verification, full cost snapshot/override/mode-filter attribution, per-session stats attribution, env-sync full local-fixture E2E, DOM screenshots, full builds on Node 26.14.0, and Windows/Linux desktop packaging host prerequisites.
+
+## 2026-12-22 (final session status - honest)
+
+### Verified this session (evidence)
+
+- Branch/checkout: C:\Users\dominic\Documents\Codex\t3-persistent, feat/persistent-mode, fork https://github.com/itsfyze/t3code.git. Preserved existing local work: scripts/build-server-artifact.ts (pre-existing dirty) and outputs/ (untracked).
+- Commits pushed: 266499c267, 57f1087499, bef7ac9628, 7219b55c10, d07c8a1e18.
+- Typechecks (Node v24.24.0, pnpm --config.engine-strict=false, effect-tsgo):
+  - ffect-tsgo tsc --noEmit -p apps/server/tsconfig.json PASS
+  - ffect-tsgo tsc --noEmit -p apps/web/tsconfig.json PASS
+- Tests (vp test run):
+  - pps/server/src/orchestration-v2/persistentMode/persistentModePolicy.test.ts PASS (23 tests) — includes V3 engine resolution + independent /goal parsing.
+  - pps/server/src/orchestration-v2/persistentMode/PersistentModeService.test.ts PASS (7 tests) — includes native-goal dispatches /goal and suppresses V2 continuation loop; compatibility retains V2 fallback.
+  - earlier combined persistent mode suite PASS (3 files, 27 tests).
+  - pps/server/src/environmentSync.test.ts + pps/server/src/environmentSync.service.test.ts PASS (8 tests).
+  - pps/server/src/orchestration-v2/workspaceCwd.test.ts PASS (3 tests).
+
+### Implemented/verified code changes
+
+- Persistent Mode V3 (partial): engine config/contract (automatic/native-goal/compatibility), resolver, service start/resume wiring, native-goal /goal dispatch path, V2 continuation suppression for native-goal (no competing loop guard), web settings/hook/pill wiring. No Orchestrator/adapter /goal command-path changes.
+- Env sync: stable manifest checksum (issuedAt excluded; legacy accepted) + tests.
+- Workspace: resolveThreadWorkspaceCwd helper + regression test; ProviderTurnStartService uses it.
+
+### Remaining gaps / external blockers (why full definition of done is not met)
+
+- Persistent Mode V3: needs live/runtime DOM QA on a supported provider (native-goal reuse), independent /goal runtime proof, cancellation/preemption/stale-duplicate/restart/reconnect/approval-safe verification/early completion/unlimited termination evidence.
+- Cost tracking: missing historical pricing snapshots/overrides, actual provider-charge ingestion, Normal/Native Goal/Persistent durable mode filters, full attribution/reconciliation/shared-accounting proof.
+- Persistent statistics: missing per-session token/cost/provider/account/model/environment attribution linkage and runtime evidence.
+- Workspace correctness: missing new/resumed/delegated end-to-end regression/runtime verification beyond CWD helper.
+- Environment Sync: missing complete Windows-authoritative auth/transport/reconnect/rollback/provisioning end-to-end local-fixture delivery (no Ubuntu/live server work; no remote servers modified).
+- QA: no DOM/screenshots; no full required suite/lint/migration/build verification on portable Node 26.14.0 (not found; system Node v24.24.0 used).
+- Packaging: no fresh Windows installer/Linux desktop/Linux headless artifacts built/verified/placed on Desktop this session. Host blockers: missing VS Build Tools/C++/Windows SDK/Spectre for Windows installer; Linux desktop script requires Linux host. Prior headless Linux artifact noted earlier remains on Desktop but was not rebuilt this session.
+
+### External prerequisites needed to complete
+
+- Portable Node 26.14.0 toolchain on PATH (or provided location).
+- Windows build host with VS Build Tools + C++ + Windows SDK + Spectre libraries for Windows installer.
+- Linux host for Linux desktop packaging.
+- Real provider/runtime environment for native-goal live QA (and any provider credentials only if user provides/authorizes).
