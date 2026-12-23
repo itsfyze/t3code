@@ -231,3 +231,12 @@
 ### Deferred (per objective)
 
 - Linux desktop packaging and live Ubuntu verification deferred. Existing Linux headless artifact preserved on Desktop.
+
+### Final follow-up (same session)
+
+- Portable Node 26.14.0 recovery attempt: searched C:\Users\dominic recursively for
+  ode.exe matching 26.14 (no match) and checked common roots (C:\node*, C:\Program Files\nodejs*, C:\Users\dominic\Tools); not found on this machine. Verification continued on Node v24.24.0 + pnpm --config.engine-strict=false + effect-tsgo.
+- Workspace correctness (local regression): expanded workspaceCwd.test.ts to explicitly cover new/resumed (no worktree -> project root), delegated worktree path, and resumed persisted worktree (not project root). Tests now pass (workspaceCwd 5 tests).
+- Re-ran verification after test change: server/web ffect-tsgo tsc --noEmit PASS; targeted p test run PASS (**7 files, 49 tests**). Prior web production build PASS (this session).
+- Artifacts on Desktop confirmed present: T3-Code-0.1.18-x64.exe (243,606,278 bytes, 2026-12-23 00:21:48 AM) + blockmap; T3-Code-0.1.18-linux-x64-headless-server-UNSIGNED.tar.gz (571,573,588 bytes) preserved.
+- Remaining external/runtime-only gaps (not locally fabricable): live supported-provider V3 native-goal runtime/DOM QA (cancellation/preemption/stale-duplicate/restart/reconnect/approval-safe/early-completion/unlimited-termination), actual provider-charge ingestion from live providers, full UI mode-filter/attribution polish beyond existing server contract plumbing, full env-sync network transport auth E2E beyond local service fixtures, DOM screenshots, Linux desktop packaging/Linux host, and clean Spectre-rebuilt Windows resource monitor (manual Spectre component install required; command above).
