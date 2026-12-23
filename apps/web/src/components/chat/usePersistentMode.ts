@@ -169,6 +169,7 @@ export function usePersistentMode(input: {
     readonly acceptanceCriteria?: ReadonlyArray<string>;
     readonly verifyBeforeComplete?: boolean;
     readonly autoCompact?: boolean;
+    readonly engine?: PersistentModeEngine;
   }) => {
     if (!threadId || mutation.current % 2 !== 0) return null;
     mutation.current++;
@@ -190,6 +191,7 @@ export function usePersistentMode(input: {
             ? { verifyBeforeComplete: params.verifyBeforeComplete }
             : {}),
           ...(params.autoCompact !== undefined ? { autoCompact: params.autoCompact } : {}),
+          ...((params.engine ?? defaults.engine) ? { engine: params.engine ?? defaults.engine } : {}),
         },
       });
       if (mountedRef.current && result._tag === "Success") {
@@ -255,6 +257,7 @@ export function usePersistentMode(input: {
     action: PersistentModeControlAction,
     instruction?: string,
     objective?: string,
+    engine?: PersistentModeEngine,
   ) => {
     if (!threadId || mutation.current % 2 !== 0) return null;
     mutation.current++;
@@ -268,6 +271,7 @@ export function usePersistentMode(input: {
           action,
           ...(objective !== undefined ? { objective } : {}),
           ...(instruction !== undefined ? { instruction } : {}),
+          ...((engine ?? defaults.engine) ? { engine: engine ?? defaults.engine } : {}),
         },
       });
       if (mountedRef.current && result._tag === "Success") {

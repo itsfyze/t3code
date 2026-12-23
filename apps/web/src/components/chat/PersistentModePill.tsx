@@ -593,6 +593,14 @@ export const PersistentModePill = memo(function PersistentModePill({
               ) : null}
 
               <div className="flex flex-col gap-1 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                <div className="leading-snug">
+                  <T>Engine:</T>{" "}
+                  <span className="text-foreground/90">
+                    {(session as unknown as { resolvedEngine?: string }).resolvedEngine ??
+                      session.config.engine ??
+                      "automatic"}
+                  </span>
+                </div>
                 {session.plan.length > 0 ? (
                   <div className="tabular-nums">
                     <T>
