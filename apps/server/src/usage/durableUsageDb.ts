@@ -86,16 +86,18 @@ function makeWindow(records: ReadonlyArray<DurableInferenceUsageRecord>) {
       .sort((a, b) => b.estimatedCostUsd - a.estimatedCostUsd || b.totalTokens - a.totalTokens);
   };
 
-  const persistent = records.filter((r) => r.runtimeMode === "persistent");
-  const normal = records.filter(
-    (r) => r.runtimeMode === "approval-required" || r.runtimeMode === "full-access",
-  );
-  const unknown = records.filter(
-    (r) =>
-      r.runtimeMode !== "persistent" &&
-      r.runtimeMode !== "approval-required" &&
-      r.runtimeMode !== "full-access",
-  );
+  const classifyExecutionMode = (
+    runtimeMode: string | null,
+  ): "normal" | "persistent" | "native-goal" | "unknown" => {
+    if (runtimeMode === "persistent") return "persistent";
+    if (runtimeMode === "approval-required" || runtimeMode === "full-access") return "normal";
+    if (runtimeMode === "native-goal") return "native-goal";
+    return "unknown";
+  };
+  const persistent = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "persistent");
+  const normal = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "normal");
+  const nativeGoal = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "native-goal");
+  const unknown = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "unknown");
 
   return {
     totals: toTotals(records),
@@ -107,6 +109,7 @@ function makeWindow(records: ReadonlyArray<DurableInferenceUsageRecord>) {
     persistentMode: {
       persistent: toTotals(persistent),
       normal: toTotals(normal),
+      nativeGoal: toTotals(nativeGoal),
       unknown: toTotals(unknown),
     },
   };
@@ -114,7 +117,11 @@ function makeWindow(records: ReadonlyArray<DurableInferenceUsageRecord>) {
 
 export const readDurableInferenceAccounting = Effect.fn(
   "UsageService.readDurableInferenceAccounting",
-)(function* (input: { readonly timeZone: string; readonly nowMs?: number }) {
+)(function* (input: {
+  readonly timeZone: string;
+  readonly nowMs?: number;
+  readonly modeFilter?: "normal" | "persistent" | "native-goal" | "unknown";
+}) {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<ProviderTurnUsageRow>`
     SELECT
@@ -173,12 +180,23 @@ export const readDurableInferenceAccounting = Effect.fn(
   const last7Start = todayStart - 6 * 24 * 60 * 60 * 1000;
   const last30Start = todayStart - 29 * 24 * 60 * 60 * 1000;
 
-  const today = records.filter((r) => withinWindow(r, todayStart, endMs));
-  const last7Days = records.filter((r) => withinWindow(r, last7Start, endMs));
-  const last30Days = records.filter((r) => withinWindow(r, last30Start, endMs));
+  const classify = (runtimeMode: string | null): "normal" | "persistent" | "native-goal" | "unknown" => {
+    if (runtimeMode === "persistent") return "persistent";
+    if (runtimeMode === "approval-required" || runtimeMode === "full-access") return "normal";
+    if (runtimeMode === "native-goal") return "native-goal";
+    return "unknown";
+  };
+  const filteredRecords =
+    input.modeFilter === undefined
+      ? records
+      : records.filter((r) => classify(r.runtimeMode) === input.modeFilter);
+
+  const today = filteredRecords.filter((r) => withinWindow(r, todayStart, endMs));
+  const last7Days = filteredRecords.filter((r) => withinWindow(r, last7Start, endMs));
+  const last30Days = filteredRecords.filter((r) => withinWindow(r, last30Start, endMs));
 
   const unique = new Set<string>();
-  for (const r of records) unique.add(r.inferenceId);
+  for (const r of filteredRecords) unique.add(r.inferenceId);
 
   return {
     source: "projection_provider_turns" as const,
@@ -186,17 +204,17 @@ export const readDurableInferenceAccounting = Effect.fn(
       today: makeWindow(today),
       last7Days: makeWindow(last7Days),
       last30Days: makeWindow(last30Days),
-      allTime: makeWindow(records),
+      allTime: makeWindow(filteredRecords),
     },
     dataCompleteness: {
       totalRecords: unique.size,
-      recordsWithEstimatedCost: records.filter((r) => r.estimatedCostUsd !== null).length,
-      recordsWithActualReportedCost: records.filter((r) => r.actualReportedCostUsd !== null).length,
-      recordsWithUnknownCost: records.filter(
+      recordsWithEstimatedCost: filteredRecords.filter((r) => r.estimatedCostUsd !== null).length,
+      recordsWithActualReportedCost: filteredRecords.filter((r) => r.actualReportedCostUsd !== null).length,
+      recordsWithUnknownCost: filteredRecords.filter(
         (r) => r.estimatedCostUsd === null && r.actualReportedCostUsd === null,
       ).length,
-      recordsWithIncompleteUsage: records.filter((r) => r.usageStatus !== "complete").length,
-      pricingSnapshotRecords: records.filter(
+      recordsWithIncompleteUsage: filteredRecords.filter((r) => r.usageStatus !== "complete").length,
+      pricingSnapshotRecords: filteredRecords.filter(
         (r) => typeof r.pricingVersion === "string" && r.pricingVersion.length > 0,
       ).length,
     },

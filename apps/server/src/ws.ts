@@ -4420,6 +4420,7 @@ const layerWsRpc = (
               const summary = yield* usage.readSummary(input);
               const durableInference = yield* readDurableInferenceAccounting({
                 timeZone: input.timeZone,
+                ...(input.modeFilter !== undefined ? { modeFilter: input.modeFilter } : {}),
               }).pipe(
                 Effect.catchCause((cause) =>
                   Effect.logWarning("failed to read durable inference accounting", { cause }).pipe(

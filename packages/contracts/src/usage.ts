@@ -142,6 +142,9 @@ export const UsageModelFilter = Schema.Struct({
 });
 export type UsageModelFilter = typeof UsageModelFilter.Type;
 
+export const UsageExecutionMode = Schema.Literals(["normal", "persistent", "native-goal", "unknown"]);
+export type UsageExecutionMode = typeof UsageExecutionMode.Type;
+
 export const UsageSummaryInput = Schema.Struct({
   sinceDay: UsageDay,
   untilDay: UsageDay,
@@ -156,6 +159,8 @@ export const UsageSummaryInput = Schema.Struct({
   /** Reuse a completed scan covering this window when it finished within this many milliseconds. */
   maxStaleMs: Schema.optional(NonNegativeInt),
   modelFilter: Schema.optional(UsageModelFilter),
+  /** Optional durable-accounting mode filter (Normal / Native Goal / Persistent). */
+  modeFilter: Schema.optional(UsageExecutionMode),
   /** Revision from a previous summary; when matched, the server omits `buckets` and sets `notModified`. */
   ifRevision: Schema.optional(TrimmedNonEmptyString),
 });
@@ -209,6 +214,7 @@ export const DurableUsageWindow = Schema.Struct({
   persistentMode: Schema.Struct({
     persistent: DurableUsageTotals,
     normal: DurableUsageTotals,
+    nativeGoal: Schema.optional(DurableUsageTotals),
     unknown: DurableUsageTotals,
   }),
 });
