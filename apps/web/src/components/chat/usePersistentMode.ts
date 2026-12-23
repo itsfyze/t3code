@@ -3,6 +3,7 @@ import {
   type EnvironmentId,
   type PersistentModeControlAction,
   type PersistentModeCustomDuration,
+  type PersistentModeEngine,
   type PersistentModePreset,
   type PersistentModeSession,
   type ThreadId,
@@ -43,6 +44,7 @@ export interface PersistentModeDefaults {
   customDuration: PersistentModeCustomDuration | null;
   verifyBeforeComplete: boolean;
   autoCompact: boolean;
+  engine: PersistentModeEngine;
 }
 
 export function loadPersistentModeDefaults(): PersistentModeDefaults {
@@ -54,6 +56,7 @@ export function loadPersistentModeDefaults(): PersistentModeDefaults {
         customDuration: DEFAULT_PERSISTENT_MODE_CONFIG.customDuration,
         verifyBeforeComplete: DEFAULT_PERSISTENT_MODE_CONFIG.verifyBeforeComplete,
         autoCompact: DEFAULT_PERSISTENT_MODE_CONFIG.autoCompact,
+        engine: DEFAULT_PERSISTENT_MODE_CONFIG.engine ?? "automatic",
       };
     }
     const parsed = JSON.parse(raw) as Partial<PersistentModeDefaults>;
@@ -63,6 +66,7 @@ export function loadPersistentModeDefaults(): PersistentModeDefaults {
       verifyBeforeComplete:
         parsed.verifyBeforeComplete ?? DEFAULT_PERSISTENT_MODE_CONFIG.verifyBeforeComplete,
       autoCompact: parsed.autoCompact ?? DEFAULT_PERSISTENT_MODE_CONFIG.autoCompact,
+      engine: parsed.engine ?? DEFAULT_PERSISTENT_MODE_CONFIG.engine ?? "automatic",
     };
   } catch {
     return {
@@ -70,6 +74,7 @@ export function loadPersistentModeDefaults(): PersistentModeDefaults {
       customDuration: DEFAULT_PERSISTENT_MODE_CONFIG.customDuration,
       verifyBeforeComplete: DEFAULT_PERSISTENT_MODE_CONFIG.verifyBeforeComplete,
       autoCompact: DEFAULT_PERSISTENT_MODE_CONFIG.autoCompact,
+      engine: DEFAULT_PERSISTENT_MODE_CONFIG.engine ?? "automatic",
     };
   }
 }

@@ -1,19 +1,10 @@
-import { createHash, randomUUID } from "node:crypto";
-import * as fs from "node:fs/promises";
-import * as path from "node:path";
+import * as NodeCrypto from "node:crypto";
 
 import type {
-  EnvironmentSyncApplyResult,
   EnvironmentSyncManifest,
   EnvironmentSyncProviderStatus,
-  EnvironmentSyncStatus,
 } from "@t3tools/contracts";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-
-import * as ServerConfig from "./config.ts";
-import * as ServerSettings from "./serverSettings.ts";
+import * as DateTime from "effect/DateTime";
 
 export type SyncState = {
   environmentId: string;
@@ -37,7 +28,7 @@ export type SyncState = {
 export const DEFAULT_PERSISTENT_MODE_ACCENT_COLOR = "#A78BFA";
 
 export const defaultSyncState = (): SyncState => ({
-  environmentId: randomUUID(),
+  environmentId: NodeCrypto.randomUUID(),
   role: "unconfigured",
   syncGroupId: null,
   primaryEnvironmentId: null,
@@ -68,7 +59,7 @@ export function stableValue(value: unknown): unknown {
 }
 
 export function checksumFor(value: unknown): string {
-  return createHash("sha256")
+  return NodeCrypto.createHash("sha256")
     .update(JSON.stringify(stableValue(value)))
     .digest("hex");
 }
@@ -109,6 +100,23 @@ export function providerStatusesFromSettings(settings: any): EnvironmentSyncProv
   return out;
 }
 
+function manifestChecksumBase(manifest: {
+  schemaVersion: 1;
+  syncGroupId: string;
+  revision: number;
+  primaryEnvironmentId: string;
+  portable: unknown;
+}) {
+  // issuedAt is metadata; checksum covers authoritative portable content + identity/revision.
+  return {
+    schemaVersion: manifest.schemaVersion,
+    syncGroupId: manifest.syncGroupId,
+    revision: manifest.revision,
+    primaryEnvironmentId: manifest.primaryEnvironmentId,
+    portable: manifest.portable,
+  };
+}
+
 export function buildManifestFromSettings(args: {
   settings: unknown;
   syncGroupId: string;
@@ -130,18 +138,22 @@ export function buildManifestFromSettings(args: {
       hasCredential: p.state === "auth_required",
     })),
   };
-  const base = {
+  const manifest = {
     schemaVersion: 1 as const,
     syncGroupId: args.syncGroupId,
     revision: args.revision,
-    issuedAt: args.issuedAt ?? new Date().toISOString(),
+    issuedAt: args.issuedAt ?? DateTime.formatIso(DateTime.unsafeMake(Date.now())),
     primaryEnvironmentId: args.primaryEnvironmentId,
     portable,
   };
-  return { ...base, checksum: checksumFor(base) };
+  return { ...manifest, checksum: checksumFor(manifestChecksumBase(manifest)) };
 }
 
 export function manifestChecksum(manifest: EnvironmentSyncManifest): string {
+  return checksumFor(manifestChecksumBase(manifest));
+}
+
+function legacyManifestChecksum(manifest: EnvironmentSyncManifest): string {
   return checksumFor({
     schemaVersion: manifest.schemaVersion,
     syncGroupId: manifest.syncGroupId,
@@ -161,11 +173,12 @@ export function validateManifestForState(
     return "Sync group mismatch.";
   if (state.primaryEnvironmentId && manifest.primaryEnvironmentId !== state.primaryEnvironmentId)
     return "Primary environment mismatch.";
-  if (manifestChecksum(manifest) !== manifest.checksum) return "Manifest checksum is invalid.";
+  const expected = manifestChecksum(manifest);
+  const legacy = legacyManifestChecksum(manifest);
+  if (manifest.checksum !== expected && manifest.checksum !== legacy)
+    return "Manifest checksum is invalid.";
   if (manifest.revision < state.revision) return "Ignored stale manifest revision.";
   if (!manifest.primaryEnvironmentId || !manifest.syncGroupId)
     return "Manifest is missing sync identity.";
   return null;
 }
-
-export {};

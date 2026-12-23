@@ -56,6 +56,7 @@ import {
   isTransientProviderErrorMessage,
   pauseActiveClock,
   remainingRuntimeMs,
+  resolvePersistentEngine,
   shouldRecoverSessionAsPaused,
 } from "./persistentModePolicy.ts";
 
@@ -327,8 +328,13 @@ export const make = Effect.gen(function* () {
     if (expectedGeneration !== undefined && (current.generation ?? 0) !== expectedGeneration)
       return;
     if (isPersistentTerminalStatus(current.status) || current.status === "paused") return;
+    // V3: native-goal engine reuses provider /goal execution. Never run V2 continuation loop.
+    if (current.resolvedEngine === "native-goal" && !text.trimStart().startsWith("/goal")) {
+      return;
+    }
     // Fallback safety: if provider cannot continue, pause instead of dispatching stale context.
     if (
+      current.resolvedEngine !== "native-goal" &&
       current.providerCompatibility &&
       current.providerCompatibility.supportsContinuation === false
     ) {
@@ -753,7 +759,15 @@ export const make = Effect.gen(function* () {
               });
             }
             const compatibility = yield* readCompatibility(existing.modelSelection.instanceId);
-            if (!compatibility.supportsContinuation)
+            const requestedEngine = input.engine ?? existing.config.engine ?? "automatic";
+            const engineResolution = resolvePersistentEngine(requestedEngine, compatibility);
+            const resolvedEngine = existing.resolvedEngine ?? engineResolution.resolved;
+            if (resolvedEngine === "compatibility" && !compatibility.supportsContinuation)
+              return yield* new PersistentModeError({
+                threadId: input.threadId,
+                message: compatibility.notes,
+              });
+            if (resolvedEngine === "native-goal" && !compatibility.supportsNativeGoal)
               return yield* new PersistentModeError({
                 threadId: input.threadId,
                 message: compatibility.notes,
@@ -762,27 +776,39 @@ export const make = Effect.gen(function* () {
               ...existing,
               providerCompatibility: compatibility,
               lastRunId: null,
-              status: "continuing",
-              config: { ...existing.config, enabled: true },
+              status: resolvedEngine === "native-goal" ? "running" : "continuing",
+              config: { ...existing.config, enabled: true, engine: requestedEngine },
               activeStartedAt: now,
               wallClockStartedAt: existing.wallClockStartedAt ?? now,
               pausedAt: null,
               rateLimitResetAt: null,
               lastError: null,
               stagnationCount: 0,
-              transitionReason: "resumed_by_user",
+              transitionReason:
+                resolvedEngine === "native-goal" ? "resumed_native_goal" : "resumed_by_user",
+              resolvedEngine,
               updatedAt: now,
             };
             yield* clearTimers(input.threadId);
             yield* publish(next);
             yield* scheduleWatchdog(next, nowMs);
-            yield* dispatchPrompt(
-              input.threadId,
-              buildPersistentContinuationPrompt(next),
-              `resume-${next.iteration}-${nowMs}`,
-              `Resuming persistent mode iteration ${next.iteration + 1}`,
-              next.generation ?? 0,
-            );
+            if (resolvedEngine === "native-goal") {
+              yield* dispatchPrompt(
+                input.threadId,
+                "/goal resume",
+                `native-goal-resume-${nowMs}`,
+                "Resuming native goal execution",
+                next.generation ?? 0,
+              );
+            } else {
+              yield* dispatchPrompt(
+                input.threadId,
+                buildPersistentContinuationPrompt(next),
+                `resume-${next.iteration}-${nowMs}`,
+                `Resuming persistent mode iteration ${next.iteration + 1}`,
+                next.generation ?? 0,
+              );
+            }
             return next;
           }
           case "start": {
@@ -798,19 +824,39 @@ export const make = Effect.gen(function* () {
             const compatibility = modelSelection
               ? yield* readCompatibility(modelSelection.instanceId)
               : null;
-            if (!modelSelection || !compatibility?.supportsContinuation)
+            const requestedEngine = input.engine ?? existing.config.engine ?? "automatic";
+            const engineResolution = resolvePersistentEngine(requestedEngine, compatibility);
+            const resolvedEngine = engineResolution.resolved;
+            const canStartCompatibility = compatibility?.supportsContinuation === true;
+            const canStartNativeGoal = compatibility?.supportsNativeGoal === true;
+            if (!modelSelection) {
+              return yield* new PersistentModeError({
+                threadId: input.threadId,
+                message: "Choose a provider and model before starting Persistent Mode.",
+              });
+            }
+            if (resolvedEngine === "native-goal" && !canStartNativeGoal) {
+              return yield* new PersistentModeError({
+                threadId: input.threadId,
+                message:
+                  compatibility?.notes ??
+                  "Native goal engine is unavailable for the selected provider.",
+              });
+            }
+            if (resolvedEngine === "compatibility" && !canStartCompatibility) {
               return yield* new PersistentModeError({
                 threadId: input.threadId,
                 message:
                   compatibility?.notes ??
                   "Choose a provider and model before starting Persistent Mode.",
               });
+            }
             const next: PersistentModeSession = {
               ...makeDefaultSession(input.threadId, nowMs),
               modelSelection,
-              providerCompatibility: compatibility,
+              providerCompatibility: compatibility ?? null,
               status: "running",
-              config: { ...existing.config, enabled: true },
+              config: { ...existing.config, enabled: true, engine: requestedEngine },
               objective,
               acceptanceCriteria:
                 input.acceptanceCriteria !== undefined
@@ -831,14 +877,38 @@ export const make = Effect.gen(function* () {
               lastError: null,
               completedAt: null,
               endReason: null,
-              transitionReason: "started_by_user",
+              transitionReason:
+                resolvedEngine === "native-goal"
+                  ? "started_native_goal"
+                  : "started_by_user",
+              resolvedEngine,
               updatedAt: now,
             };
             yield* clearTimers(input.threadId);
             yield* publish(next);
             yield* scheduleWatchdog(next, nowMs);
 
-            // If no run is currently active, kick off an autonomous continuation.
+            if (resolvedEngine === "native-goal") {
+              // V3 native-goal engine: reuse the provider/native /goal command path.
+              // Do not start the V2 continuation loop (prevents competing loops).
+              const nativeGoal: PersistentModeSession = {
+                ...next,
+                status: "running",
+                updatedAt: now,
+                transitionReason: "native_goal_dispatched",
+              };
+              yield* publish(nativeGoal);
+              yield* dispatchPrompt(
+                input.threadId,
+                `/goal ${objective}`,
+                `native-goal-start-${nowMs}`,
+                `Starting native goal: ${objective.slice(0, 120)}`,
+                nativeGoal.generation ?? 0,
+              );
+              return (yield* store.get(input.threadId)) ?? nativeGoal;
+            }
+
+            // Compatibility engine (V2): if no run is currently active, kick off an autonomous continuation.
             const threadRecords = yield* projections
               .getThreadRecords(input.threadId, ["runs"])
               .pipe(Effect.catchCause(() => Effect.succeed(null)));

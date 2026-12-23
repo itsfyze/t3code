@@ -20,6 +20,17 @@ export const PERSISTENT_MODE_PRESETS = [
 export const PersistentModePreset = Schema.Literals(PERSISTENT_MODE_PRESETS);
 export type PersistentModePreset = typeof PersistentModePreset.Type;
 
+export const PERSISTENT_MODE_ENGINES = ["automatic", "native-goal", "compatibility"] as const;
+
+export const PersistentModeEngine = Schema.Literals(PERSISTENT_MODE_ENGINES);
+export type PersistentModeEngine = typeof PersistentModeEngine.Type;
+
+export const PERSISTENT_MODE_ENGINE_LABELS: Record<PersistentModeEngine, string> = {
+  automatic: "Automatic",
+  "native-goal": "Native goal",
+  compatibility: "Compatibility",
+};
+
 export const PERSISTENT_MODE_PRESET_LABELS: Record<PersistentModePreset, string> = {
   "15m": "15 minutes",
   "30m": "30 minutes",
@@ -147,6 +158,7 @@ export const PersistentModeConfig = Schema.Struct({
   maxConsecutiveFailures: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
   stagnationThreshold: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
   verifyCommand: Schema.optional(Schema.NullOr(Schema.String)),
+  engine: Schema.optional(PersistentModeEngine),
 });
 export type PersistentModeConfig = typeof PersistentModeConfig.Type;
 
@@ -160,6 +172,7 @@ export const DEFAULT_PERSISTENT_MODE_CONFIG: PersistentModeConfig = {
   maxConsecutiveFailures: 3,
   stagnationThreshold: 3,
   verifyCommand: null,
+  engine: "automatic",
 };
 
 export const PersistentModeSession = Schema.Struct({
@@ -208,6 +221,7 @@ export const PersistentModeSession = Schema.Struct({
   lifecyclePhase: Schema.optional(Schema.String),
   planAnchorMarkdown: Schema.optional(Schema.String),
   transitionReason: Schema.optional(Schema.String),
+  resolvedEngine: Schema.optional(PersistentModeEngine),
 });
 export type PersistentModeSession = typeof PersistentModeSession.Type;
 
@@ -226,6 +240,7 @@ export const PersistentModeConfigureInput = Schema.Struct({
   verifyBeforeComplete: Schema.optional(Schema.Boolean),
   autoCompact: Schema.optional(Schema.Boolean),
   verifyCommand: Schema.optional(Schema.NullOr(Schema.String)),
+  engine: Schema.optional(PersistentModeEngine),
 });
 export type PersistentModeConfigureInput = typeof PersistentModeConfigureInput.Type;
 
@@ -251,6 +266,7 @@ export const PersistentModeControlInput = Schema.Struct({
   instruction: Schema.optional(Schema.String),
   objective: Schema.optional(Schema.String),
   acceptanceCriteria: Schema.optional(Schema.Array(Schema.String)),
+  engine: Schema.optional(PersistentModeEngine),
 });
 export type PersistentModeControlInput = typeof PersistentModeControlInput.Type;
 

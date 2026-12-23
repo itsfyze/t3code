@@ -103,3 +103,19 @@
 - Workspace mismatch needs a concrete failing repro to change safely.
 - ProjectionStore tests: `pnpm exec vp test run apps/server/src/orchestration-v2/ProjectionStore.test.ts` fails on current committed baseline in this environment (1 file, 9 failed / 67 passed). All 9 failures are `TypeError: statement.stat is not a function` in stat-instrumented tests (node:sqlite). Evidence: Node v24.24.0, repo `package.json` engine requires 26.14.0. Not treated as caused by this run's changes (no ProjectionStore code touched); runtime mismatch is evidenced but root cause should be confirmed on supported Node before changing code.
 - Full server typecheck/lint not fully green in this environment: formatting fixed, but lint could not start due `Unknown plugin: 'effecttsgo'` in local config/runtime. Web production build passed. Targeted accounting/pricing/turn-usage tests passed.
+
+## 2026-12-22 (this run, V3 engine + env-sync correctness)
+
+- Persistent Mode V3 (partial but real):
+  - Added ngine setting to persistent mode contract/config (utomatic | native-goal | compatibility, default automatic) and optional esolvedEngine on session (packages/contracts/src/persistentMode.ts).
+  - Added esolvePersistentEngine() policy resolver (pps/server/src/orchestration-v2/persistentMode/persistentModePolicy.ts).
+  - Wired service to resolve engine on start/resume. 
+ative-goal engine dispatches /goal <objective> (and /goal resume) and does NOT run the V2 continuation loop (prevents competing loops). Compatibility engine retains V2 fallback. dispatchPrompt now blocks non-/goal continuation prompts when resolvedEngine is native-goal (pps/server/src/orchestration-v2/persistentMode/PersistentModeService.ts).
+  - Web settings now expose Engine (Automatic / Native goal / Compatibility) and persist default in local storage (pps/web/src/components/settings/PersistentModeDefaultsSettings.tsx, pps/web/src/components/chat/usePersistentMode.ts).
+  - Ordinary /goal command path was not modified (Orchestrator/CommandPolicy/adapters untouched).
+  - Verification: ffect-tsgo tsc --noEmit -p apps/server/tsconfig.json PASS; ffect-tsgo tsc --noEmit -p apps/web/tsconfig.json PASS; p test run apps/server/src/orchestration-v2/persistentMode/persistentModePolicy.test.ts apps/server/src/orchestration-v2/persistentMode/PersistentModeService.test.ts apps/server/src/orchestration-v2/persistentMode/PersistentModeService.control.test.ts PASS (3 files, 27 tests).
+- Environment Sync (local correctness fix):
+  - Fixed manifest checksum churn: issuedAt is metadata and is no longer included in the checksum base; legacy checksum accepted for backward compatibility (pps/server/src/environmentSync.logic.ts).
+  - Updated tests to cover stable checksum across issuedAt changes and stable status/revision (no false churn) (pps/server/src/environmentSync.test.ts, pps/server/src/environmentSync.service.test.ts).
+  - Verification: p test run apps/server/src/environmentSync.test.ts apps/server/src/environmentSync.service.test.ts PASS (2 files, 8 tests).
+- Remaining gaps (honest): native-goal engine needs live provider verification (Codex/Antigravity /goal path) and fuller UI wiring for per-thread engine selection in the pill; persistent turn-completion handling for native-goal mode still relies on native goal lifecycle (no V2 completion loop) and needs runtime verification; cost/pricing snapshots-overrides/actual-charge ingestion/mode filters still incomplete; workspace regression test not added in this run; Windows installer and Linux desktop packaging remain blocked by host prerequisites (missing VS Build Tools / Windows-host linux desktop build constraint); no live Ubuntu env-sync deployment (deferred).

@@ -14,6 +14,25 @@ describe("environmentSync", () => {
     expect(checksumFor({ a: 1, b: { c: 2, d: 3 } })).toBe(checksumFor({ b: { d: 3, c: 2 }, a: 1 }));
   });
 
+  it("keeps manifest checksum stable when only issuedAt changes", () => {
+    const a = buildManifestFromSettings({
+      settings: { editor: { theme: "light" }, defaultModelByProvider: { codex: "gpt-5" } },
+      syncGroupId: "g1",
+      revision: 2,
+      primaryEnvironmentId: "p1",
+      issuedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const b = buildManifestFromSettings({
+      settings: { editor: { theme: "light" }, defaultModelByProvider: { codex: "gpt-5" } },
+      syncGroupId: "g1",
+      revision: 2,
+      primaryEnvironmentId: "p1",
+      issuedAt: "2026-12-22T00:00:00.000Z",
+    });
+    expect(a.checksum).toBe(b.checksum);
+    expect(a.issuedAt).not.toBe(b.issuedAt);
+  });
+
   it("excludes machine-specific workspaces from portable settings", () => {
     const portable = portableServerSettings({
       editor: { theme: "x" },

@@ -3,6 +3,7 @@ import {
   isPersistentTerminalStatus,
   type OrchestrationV2ProviderCapabilities,
   type PersistentModeCheckpoint,
+  type PersistentModeEngine,
   type PersistentModePlanItem,
   type PersistentModePlanItemStatus,
   type PersistentModeProviderCompatibility,
@@ -775,6 +776,73 @@ export function compactPersistentContext(session: PersistentModeSession): {
     compactionSummary: compacted,
     checkpoints: session.checkpoints.slice(-MAX_STORED_CHECKPOINTS),
     applied: true,
+  };
+}
+
+export interface ResolvedPersistentEngine {
+  readonly requested: PersistentModeEngine;
+  readonly resolved: Exclude<PersistentModeEngine, "automatic">;
+  readonly reason: string;
+}
+
+/**
+ * Resolve the requested persistent-mode engine against provider compatibility.
+ * - compatibility: always use the V2 continuation loop.
+ * - native-goal: use native provider goal execution when supported.
+ * - automatic: prefer native goal when supported, else compatibility.
+ */
+export function resolvePersistentEngine(
+  requested: PersistentModeEngine | undefined,
+  compatibility: PersistentModeProviderCompatibility | null | undefined,
+): ResolvedPersistentEngine {
+  const requestedEngine: PersistentModeEngine = requested ?? "automatic";
+  const supportsNativeGoal = compatibility?.supportsNativeGoal === true;
+  const supportsContinuation = compatibility?.supportsContinuation === true;
+
+  if (requestedEngine === "compatibility") {
+    return {
+      requested: requestedEngine,
+      resolved: "compatibility",
+      reason: "Compatibility engine selected (V2 continuation loop).",
+    };
+  }
+
+  if (requestedEngine === "native-goal") {
+    if (supportsNativeGoal) {
+      return {
+        requested: requestedEngine,
+        resolved: "native-goal",
+        reason: "Native goal engine selected.",
+      };
+    }
+    // Fall back to compatibility only when native goal is unavailable but continuation is.
+    if (supportsContinuation) {
+      return {
+        requested: requestedEngine,
+        resolved: "compatibility",
+        reason:
+          "Native goal engine requested but unavailable for this provider; using compatibility fallback.",
+      };
+    }
+    return {
+      requested: requestedEngine,
+      resolved: "compatibility",
+      reason: "Native goal engine requested but provider continuation is unavailable.",
+    };
+  }
+
+  // automatic
+  if (supportsNativeGoal) {
+    return {
+      requested: requestedEngine,
+      resolved: "native-goal",
+      reason: "Automatic engine selected native goal execution.",
+    };
+  }
+  return {
+    requested: requestedEngine,
+    resolved: "compatibility",
+    reason: "Automatic engine selected compatibility (V2 continuation loop).",
   };
 }
 
