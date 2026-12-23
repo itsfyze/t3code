@@ -592,7 +592,8 @@ export function UsagePage() {
                     ?.durableInference ?? null
                 }
                 persistentMode={
-                  shown.environments.find((e) => e.summary?.persistentMode)?.summary?.persistentMode ?? null
+                  shown.environments.find((e) => e.summary?.persistentMode)?.summary
+                    ?.persistentMode ?? null
                 }
               />
             )}
@@ -647,7 +648,11 @@ function PersistentModeSection({
   readonly durableInference: import("@t3tools/contracts").DurableInferenceAccounting | null;
 }) {
   const gt = useGT();
-  const windows: Array<{ key: string; label: string; data: import("@t3tools/contracts").PersistentModeStatsWindow }> = [
+  const windows: Array<{
+    key: string;
+    label: string;
+    data: import("@t3tools/contracts").PersistentModeStatsWindow;
+  }> = [
     { key: "today", label: gt`Today`, data: stats.windows.today },
     { key: "7d", label: gt`7 days`, data: stats.windows.last7Days },
     { key: "30d", label: gt`30 days`, data: stats.windows.last30Days },
@@ -657,8 +662,15 @@ function PersistentModeSection({
     <section className="rounded-xl border border-border/60 bg-card/40 p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-medium text-foreground"><T>Persistent mode</T></h2>
-          <p className="text-xs text-muted-foreground"><T>Durable active working time and session outcomes. Idle, approval waits, paused, and disconnected waiting periods are excluded where measurable.</T></p>
+          <h2 className="text-sm font-medium text-foreground">
+            <T>Persistent mode</T>
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Durable active working time and session outcomes. Idle, approval waits, paused, and
+              disconnected waiting periods are excluded where measurable.
+            </T>
+          </p>
         </div>
         <span className="text-xs text-muted-foreground tabular-nums">
           {formatDurationMs(stats.totals.activeMs)} <T>active</T>
@@ -669,45 +681,160 @@ function PersistentModeSection({
           <div key={w.key} className="rounded-lg border border-border/50 bg-background/30 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-foreground">{w.label}</p>
-              <p className="text-xs text-muted-foreground tabular-nums">{formatDurationMs(w.data.activeMs)}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {formatDurationMs(w.data.activeMs)}
+              </p>
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-2xs">
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Sessions</T></dt><dd className="tabular-nums text-foreground">{w.data.sessionCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Completed</T></dt><dd className="tabular-nums text-foreground">{w.data.completedCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Cancelled</T></dt><dd className="tabular-nums text-foreground">{w.data.cancelledCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Failed</T></dt><dd className="tabular-nums text-foreground">{w.data.failedCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Blocked</T></dt><dd className="tabular-nums text-foreground">{w.data.blockedCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Interrupted</T></dt><dd className="tabular-nums text-foreground">{w.data.interruptedCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Continuations</T></dt><dd className="tabular-nums text-foreground">{w.data.continuationCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Retries</T></dt><dd className="tabular-nums text-foreground">{w.data.retryCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Recoveries</T></dt><dd className="tabular-nums text-foreground">{w.data.recoveryCount}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Avg</T></dt><dd className="tabular-nums text-foreground">{w.data.averageSessionMs == null ? gt`Unavailable` : formatDurationMs(w.data.averageSessionMs)}</dd></div>
-              <div className="col-span-2 flex justify-between gap-2"><dt className="text-muted-foreground"><T>Longest</T></dt><dd className="tabular-nums text-foreground">{w.data.longestSessionMs == null ? gt`Unavailable` : formatDurationMs(w.data.longestSessionMs)}</dd></div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Sessions</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.sessionCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Completed</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.completedCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Cancelled</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.cancelledCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Failed</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.failedCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Blocked</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.blockedCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Interrupted</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.interruptedCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Continuations</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.continuationCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Retries</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.retryCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Recoveries</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">{w.data.recoveryCount}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Avg</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">
+                  {w.data.averageSessionMs == null
+                    ? gt`Unavailable`
+                    : formatDurationMs(w.data.averageSessionMs)}
+                </dd>
+              </div>
+              <div className="col-span-2 flex justify-between gap-2">
+                <dt className="text-muted-foreground">
+                  <T>Longest</T>
+                </dt>
+                <dd className="tabular-nums text-foreground">
+                  {w.data.longestSessionMs == null
+                    ? gt`Unavailable`
+                    : formatDurationMs(w.data.longestSessionMs)}
+                </dd>
+              </div>
             </dl>
           </div>
         ))}
       </div>
       {durableInference ? (
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {([
-            [gt`Today`, durableInference.windows.today],
-            [gt`7 days`, durableInference.windows.last7Days],
-            [gt`30 days`, durableInference.windows.last30Days],
-            [gt`All time`, durableInference.windows.allTime],
-          ] as const).map(([label, w]) => (
-            <div key={label} className="rounded-lg border border-border/40 bg-background/20 p-3 text-2xs">
-              <p className="mb-1 font-medium text-foreground">{label} <T>tokens/cost</T></p>
-              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Persistent tokens</T></span><span className="tabular-nums text-foreground">{w.persistentMode.persistent.totalTokens}</span></div>
-              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Normal tokens</T></span><span className="tabular-nums text-foreground">{w.persistentMode.normal.totalTokens}</span></div>
-              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Unknown mode tokens</T></span><span className="tabular-nums text-foreground">{w.persistentMode.unknown.totalTokens}</span></div>
-              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Persistent est. cost</T></span><span className="tabular-nums text-foreground">{w.persistentMode.persistent.hasEstimatedCost ? `${w.persistentMode.persistent.estimatedCostUsd.toFixed(4)}` : gt`Unavailable`}</span></div>
-              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Normal est. cost</T></span><span className="tabular-nums text-foreground">{w.persistentMode.normal.hasEstimatedCost ? `${w.persistentMode.normal.estimatedCostUsd.toFixed(4)}` : gt`Unavailable`}</span></div>
+          {(
+            [
+              [gt`Today`, durableInference.windows.today],
+              [gt`7 days`, durableInference.windows.last7Days],
+              [gt`30 days`, durableInference.windows.last30Days],
+              [gt`All time`, durableInference.windows.allTime],
+            ] as const
+          ).map(([label, w]) => (
+            <div
+              key={label}
+              className="rounded-lg border border-border/40 bg-background/20 p-3 text-2xs"
+            >
+              <p className="mb-1 font-medium text-foreground">
+                {label} <T>tokens/cost</T>
+              </p>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">
+                  <T>Persistent tokens</T>
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {w.persistentMode.persistent.totalTokens}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">
+                  <T>Normal tokens</T>
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {w.persistentMode.normal.totalTokens}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">
+                  <T>Unknown mode tokens</T>
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {w.persistentMode.unknown.totalTokens}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">
+                  <T>Persistent est. cost</T>
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {w.persistentMode.persistent.hasEstimatedCost
+                    ? w.persistentMode.persistent.estimatedCostUsd.toFixed(4)
+                    : gt`Unavailable`}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">
+                  <T>Normal est. cost</T>
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {w.persistentMode.normal.hasEstimatedCost
+                    ? w.persistentMode.normal.estimatedCostUsd.toFixed(4)
+                    : gt`Unavailable`}
+                </span>
+              </div>
             </div>
           ))}
         </div>
       ) : null}
       <p className="mt-3 text-2xs text-muted-foreground">
-        <T>Provider/account/model/environment breakdowns and actual-reported-vs-estimated cost separation are shown in durable inference accounting below. Per-session token/cost attribution can be unavailable when source metadata is missing.</T>
+        <T>
+          Provider/account/model/environment breakdowns and actual-reported-vs-estimated cost
+          separation are shown in durable inference accounting below. Per-session token/cost
+          attribution can be unavailable when source metadata is missing.
+        </T>
       </p>
     </section>
   );
@@ -821,7 +948,8 @@ function DurableInferenceSection({
         {" · "}
         {gt`Data completeness`}: {formatCount(accounting.dataCompleteness.totalRecords, locale)}{" "}
         {gt`records`}, {formatCount(accounting.dataCompleteness.recordsWithEstimatedCost, locale)}{" "}
-        <T>priced</T>{", "}
+        <T>priced</T>
+        {", "}
         {formatCount(accounting.dataCompleteness.recordsWithActualReportedCost, locale)}{" "}
         {gt`actual reported`},{" "}
         {formatCount(accounting.dataCompleteness.recordsWithUnknownCost, locale)} {gt`unknown cost`}
@@ -918,7 +1046,9 @@ function UsageOverview({
           {message}
         </p>
       ))}
-      {persistentMode ? <PersistentModeSection stats={persistentMode} durableInference={durableInference} /> : null}
+      {persistentMode ? (
+        <PersistentModeSection stats={persistentMode} durableInference={durableInference} />
+      ) : null}
       {durableInference ? <DurableInferenceSection accounting={durableInference} /> : null}
       <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
