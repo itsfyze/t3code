@@ -13,7 +13,7 @@ describe("durableUsageDb projection-backed fixture", () => {
       const sql = yield* SqlClient.SqlClient;
       const now = "2026-12-23T00:00:00.000Z";
 
-      // Real migrated schema (projection-backed): insert threads/provider_threads/provider_turns.
+      // Real migrated projection schema (projection-backed read path) seeded with deterministic fixture rows.
       yield* sql`
         INSERT INTO orchestration_v2_projection_threads (
           thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
