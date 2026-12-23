@@ -48,11 +48,11 @@
 - [x] Persistent Mode service and policy tests pass after removing disabled-mode transcript dispatch (22 tests)
 - [x] Session-logic web tests pass after internal-message filter hardening (41 tests)
 - [~] Relevant contract, web, and accounting tests and typechecks pass
-  - Evidence (Node 26.14.0 portable, local PATH only): `effect-tsgo tsc --noEmit -p apps/server/tsconfig.json` PASS; `effect-tsgo tsc --noEmit -p apps/web/tsconfig.json` PASS; `pnpm --config.engine-strict=false --filter @t3tools/web build` PASS; targeted usage/pricing/turn tests PASS (30) + durable accounting PASS (4) + persistent mode policy/service PASS (22). Full `vp check`/lint wrapper works as `effect-tsgo vp check` (plugin load issue resolved by using wrapper); full check still reports unrelated formatting in untracked `outputs/` and some pre-existing files.
+  - Evidence (Node 26.14.0 portable, local PATH only): `effect-tsgo tsc --noEmit -p apps/server/tsconfig.json` PASS; `effect-tsgo tsc --noEmit -p apps/web/tsconfig.json` PASS; `pnpm --config.engine-strict=false --filter @t3tools/web build` PASS; `pnpm --config.engine-strict=false run build:desktop` PASS (6/6 successful). Targeted usage/pricing/turn tests PASS (30) + durable accounting PASS (4) + persistent mode policy/service/runtime PASS (30 total across files run) + persistent mode warning persistence web unit test PASS (2).
 - [ ] UI regression checks and screenshots captured (no running app/browser; web build compiled dashboard section)
 - [~] Documentation updated; final diff reviewed
   - TASKS.md updated with env/check evidence. No new user-facing docs added.
-- [x] Verified commits pushed to itsfyze/t3code:feat/persistent-mode (`7f1dc2e18f`, then follow-ups)
+- [x] Verified commits pushed to itsfyze/t3code:feat/persistent-mode (`7f1dc2e18f`, then follow-ups through `ffa54ef612`)
 
 ## Work log
 
@@ -91,6 +91,8 @@
 ## Remaining / blockers
 
 - No live Codex/Claude/OpenCode persistent-mode runtime verification in this run.
+- Environment Sync (deliverable 6) not implemented/verified: requires authoritative Windows↔Ubuntu sync/auth transport/drift-reconnect/revision-checksum/rollback/secure provisioning work and a real target/credentials; no Ubuntu target or sync credentials available in this session.
+- Packaging not completed: desktop/web bundles build (`build:desktop` PASS), but no fresh Windows upgrade installer or supported Linux desktop/headless distributions were produced, verified, or placed on Desktop. No electron-builder installer/dist command evidence, signing/notarization/toolchain confirmation, or Desktop artifact output in this session.
 - B/C/E partial: durable provider-turn accounting is wired into existing Usage RPC/dashboard with dedupe by `provider_turn_id`, period totals/breakdowns, persistent-vs-normal split, and unknown/partial indicators. Still incomplete for full DoD: actual provider-reported charge ingestion (no source in stored data; field separated), environment/persistent-session attribution when schema lacks explicit fields, full immutable pricing-snapshot/backfill/alias/provenance semantics, and runtime screenshot/DOM capture.
 - Persistent-mode usage statistics: durable session/outcome/active-time/continuation-retry-recovery stats implemented and rendered in Usage dashboard (see section above). Remaining gaps: per-session token/cost/provider/account/model/environment attribution linkage, runtime screenshot/DOM evidence, and actual reported charge ingestion.
 - Workspace mismatch needs a concrete failing repro to change safely.
