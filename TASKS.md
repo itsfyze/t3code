@@ -175,3 +175,10 @@
   ode scripts/build-server-artifact.ts x64 (Node v24.24.0, no portable Node 26.14.0 found). Command produced no captured stdout and left
   elease/server/t3-0.1.18-linux-x64.tar.gz at 0 bytes; restored intact previous artifact from Desktop (T3-Code-0.1.18-linux-x64-headless-server-UNSIGNED.tar.gz, 571,562,524 bytes, 2026-12-22 10:13:12 PM) back to
   elease/server/t3-0.1.18-linux-x64.tar.gz. Desktop artifact was not overwritten. No fresh Windows installer/Linux desktop artifact produced (toolchain/host blockers unchanged).
+
+## 2026-12-22 (headless artifact delivered)
+
+- Fresh Linux headless server artifact built:
+  ode scripts/build-server-artifact.ts x64 (completed; pnpm v12.26.0). Output:
+  elease/server/t3-0.1.18-linux-x64.tar.gz (571,573,588 bytes, 2026-12-22 11:44:45 PM). Copied to Desktop as C:\Users\dominic\Desktop\T3-Code-0.1.18-linux-x64-headless-server-UNSIGNED.tar.gz (same size/timestamp). Artifact is UNSIGNED (no signing mechanism in script). Built on Node v24.24.0 because portable Node 26.14.0 was not found on this host.
+- Still not delivered (host-blocked): fresh Windows upgrade installer (missing VS Build Tools/C++/Windows SDK/Spectre) and fresh Linux desktop distribution (script requires Linux host). No remote servers modified.
