@@ -33,6 +33,7 @@ import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
 } from "@t3tools/client-runtime/work-log/presentation";
+import { stripPersistenceStatusMarkersForDisplay } from "./lib/persistenceStatusDisplay";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
 import type {
@@ -667,9 +668,12 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         : [],
     ),
   );
-  const internalMessage = (id: string, text?: string) =>
-    id.startsWith("message:persistent-continue:") ||
-    (typeof text === "string" && text.startsWith("<!-- persistence:origin=persistence"));
+  const internalMessage = (id: string, text?: string) => {
+    if (id.startsWith("message:persistent-continue:")) return true;
+    if (typeof text !== "string") return false;
+    const t = text.trimStart();
+    return t.startsWith("<!-- persistence:origin=persistence");
+  };
   const supersededRuns = new Set<RunId>();
   const internalRuns = new Set<RunId>();
   let precedingRun: RunId | null = null;
@@ -733,7 +737,14 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
             .replace(/\[PERSISTENT_PLAN\][\s\S]*?(?:\[\/PERSISTENT_PLAN\]|$)/gi, "")
             .replace(/\[PERSISTENT_(?:VERIFICATION|STATUS):[^\]\n]*(?:\]|$)/gi, "")
             .trim();
-        if (!text && item.text) continue;
+        // Always strip internal persistence status markers from user-facing display
+        // (including streaming/split chunks). Raw server-side text remains unchanged.
+        const displayText = stripPersistenceStatusMarkersForDisplay(text);
+        if (!displayText && text) {
+          // Marker-only (or partial-marker-only during streaming) content: hide this frame.
+          continue;
+        }
+        text = displayText;
       }
       const messageTurnTokenUsage =
         item.type === "assistant_message" && item.providerTurnId
@@ -921,6 +932,15 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
 
   for (const message of input.optimisticMessages) {
     if (message.inputIntent !== "queued_turn" && !retainedMessageIds.has(message.id)) {
+      // Never render server-generated persistent continuation prompts, even if they
+      // transiently appear in optimistic state.
+      if (
+        message.id.startsWith("message:persistent-continue:") ||
+        (typeof message.text === "string" &&
+          message.text.trimStart().startsWith("<!-- persistence:origin=persistence"))
+      ) {
+        continue;
+      }
       retainedMessageIds.add(message.id);
       entries.push({
         id: message.id,

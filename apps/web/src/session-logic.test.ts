@@ -777,6 +777,256 @@ describe("V2 session presentation", () => {
       entries.flatMap((entry) => (entry.kind === "message" ? [entry.message.text] : [])),
     ).toEqual(["task", "Task finished."]);
   });
+
+  it("strips XML persistence status markers from normal assistant messages (no flash)", () => {
+    const threadId = ThreadId.make("persistent-xml-marker");
+    const ts = DateTime.makeUnsafe("2026-08-29T00:00:01Z");
+    const user: OrchestrationV2TurnItem = {
+      id: TurnItemId.make("u1"),
+      threadId,
+      runId: RunId.make("r1"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed",
+      title: null,
+      startedAt: ts,
+      completedAt: ts,
+      updatedAt: ts,
+      type: "user_message",
+      inputIntent: "turn_start",
+      attachments: [],
+      createdBy: "user",
+      creationSource: "web",
+      messageId: MessageId.make("m1"),
+      text: "hi",
+    };
+    const assistant: OrchestrationV2TurnItem = {
+      id: TurnItemId.make("a1"),
+      threadId,
+      runId: RunId.make("r1"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 2,
+      status: "completed",
+      title: null,
+      startedAt: ts,
+      completedAt: ts,
+      updatedAt: ts,
+      type: "assistant_message",
+      streaming: false,
+      messageId: MessageId.make("m2"),
+      text: "Hi. What can I help you with?\n\n<persistence_status>DONE</persistence_status>",
+    };
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      optimisticMessages: [],
+      visibleTurnItems: [user, assistant].map((item, position) => ({
+        position,
+        visibility: "local" as const,
+        sourceThreadId: threadId,
+        sourceItemId: item.id,
+        item,
+      })),
+    });
+    expect(entries.flatMap((e) => (e.kind === "message" ? [e.message.text] : []))).toEqual([
+      "hi",
+      "Hi. What can I help you with?",
+    ]);
+  });
+
+  it("hides split-chunk partial persistence markers during streaming", () => {
+    const threadId = ThreadId.make("persistent-split-marker");
+    const ts = DateTime.makeUnsafe("2026-08-29T00:00:01Z");
+    const mkAssistant = (text: string, streaming: boolean): OrchestrationV2TurnItem => ({
+      id: TurnItemId.make("a1"),
+      threadId,
+      runId: RunId.make("r1"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: streaming ? "running" : "completed",
+      title: null,
+      startedAt: ts,
+      completedAt: streaming ? null : ts,
+      updatedAt: ts,
+      type: "assistant_message",
+      streaming,
+      messageId: MessageId.make("m2"),
+      text,
+    });
+    const render = (text: string, streaming: boolean) =>
+      deriveTimelineEntriesFromVisibleTurnItems({
+        optimisticMessages: [],
+        visibleTurnItems: [
+          {
+            position: 0,
+            visibility: "local" as const,
+            sourceThreadId: threadId,
+            sourceItemId: TurnItemId.make("a1"),
+            item: mkAssistant(text, streaming),
+          },
+        ],
+      }).flatMap((e) => (e.kind === "message" ? [e.message.text] : []));
+
+    // Partial tag suffix should not flash.
+    expect(render("Hi.\n\n<persistence_st", true)).toEqual(["Hi."]);
+    expect(render("Hi.\n\n<persistence_status>DON", true)).toEqual(["Hi."]);
+    expect(render("Hi.\n\n<persistence_status>DONE</persistence_status", true)).toEqual(["Hi."]);
+    // Complete tag removed.
+    expect(render("Hi.\n\n<persistence_status>DONE</persistence_status>", false)).toEqual(["Hi."]);
+    // Multiple markers removed.
+    expect(
+      render(
+        "A\n<persistence_status>CONTINUE</persistence_status>\nB\n<persistence_status>DONE</persistence_status>",
+        false,
+      ),
+    ).toEqual(["A\n\nB"]);
+  });
+
+  it("preserves code examples that contain persistence marker-like syntax", () => {
+    const threadId = ThreadId.make("persistent-code-example");
+    const ts = DateTime.makeUnsafe("2026-08-29T00:00:01Z");
+    const text = [
+      "Example:",
+      "```xml",
+      "<persistence_status>DONE</persistence_status>",
+      "```",
+      "Use that tag literally.",
+    ].join("\n");
+    const assistant: OrchestrationV2TurnItem = {
+      id: TurnItemId.make("a1"),
+      threadId,
+      runId: RunId.make("r1"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed",
+      title: null,
+      startedAt: ts,
+      completedAt: ts,
+      updatedAt: ts,
+      type: "assistant_message",
+      streaming: false,
+      messageId: MessageId.make("m2"),
+      text,
+    };
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      optimisticMessages: [],
+      visibleTurnItems: [
+        {
+          position: 0,
+          visibility: "local" as const,
+          sourceThreadId: threadId,
+          sourceItemId: assistant.id,
+          item: assistant,
+        },
+      ],
+    });
+    expect(entries.flatMap((e) => (e.kind === "message" ? [e.message.text] : []))).toEqual([text]);
+  });
+
+  it("hides continuation messages by id/meta and keeps them hidden in optimistic/replay", () => {
+    const threadId = ThreadId.make("persistent-continuation-hide");
+    const ts = DateTime.makeUnsafe("2026-08-29T00:00:01Z");
+    const user: OrchestrationV2TurnItem = {
+      id: TurnItemId.make("u1"),
+      threadId,
+      runId: RunId.make("r1"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed",
+      title: null,
+      startedAt: ts,
+      completedAt: ts,
+      updatedAt: ts,
+      type: "user_message",
+      inputIntent: "turn_start",
+      attachments: [],
+      createdBy: "user",
+      creationSource: "web",
+      messageId: MessageId.make("m1"),
+      text: "real task",
+    };
+    const continuation: OrchestrationV2TurnItem = {
+      id: TurnItemId.make("u2"),
+      threadId,
+      runId: RunId.make("r2"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 2,
+      status: "completed",
+      title: null,
+      startedAt: ts,
+      completedAt: ts,
+      updatedAt: ts,
+      type: "user_message",
+      inputIntent: "turn_start",
+      attachments: [],
+      createdBy: "agent",
+      creationSource: "server",
+      messageId: MessageId.make("message:persistent-continue:thread:1"),
+      text: "<!-- persistence:origin=persistence session=ps iteration=1 generation=0 goalRevision=0 reason=auto ts=1 -->\nContinue working.",
+    };
+    const metaOnlyContinuation: OrchestrationV2TurnItem = {
+      ...continuation,
+      id: TurnItemId.make("u3"),
+      messageId: MessageId.make("m3"),
+      text: "  <!-- persistence:origin=persistence session=ps iteration=2 generation=0 goalRevision=0 reason=auto ts=2 -->\nContinue.",
+    };
+    const projected = [user, continuation, metaOnlyContinuation].map((item, position) => ({
+      position,
+      visibility: "local" as const,
+      sourceThreadId: threadId,
+      sourceItemId: item.id,
+      item,
+    }));
+    const optimisticContinuation = {
+      id: MessageId.make("message:persistent-continue:thread:optimistic"),
+      role: "user" as const,
+      text: "<!-- persistence:origin=persistence session=ps iteration=3 generation=0 goalRevision=0 reason=auto ts=3 -->\nContinue.",
+      runId: null,
+      streaming: false,
+      createdAt: "2026-08-29T00:00:01Z",
+      updatedAt: "2026-08-29T00:00:01Z",
+      inputIntent: "turn_start" as const,
+      createdBy: "agent" as const,
+      creationSource: "server" as const,
+    };
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      optimisticMessages: [optimisticContinuation],
+      visibleTurnItems: projected,
+    });
+    expect(entries.flatMap((e) => (e.kind === "message" ? [e.message.text] : []))).toEqual([
+      "real task",
+    ]);
+    // Replay/reconnect is the same projection derivation; result stays hidden.
+    const replayed = deriveTimelineEntriesFromVisibleTurnItems({
+      optimisticMessages: [],
+      visibleTurnItems: projected,
+    });
+    expect(replayed.flatMap((e) => (e.kind === "message" ? [e.message.text] : []))).toEqual([
+      "real task",
+    ]);
+  });
   it("anchors feedback before later committed turns without reordering canonical history", () => {
     const threadId = ThreadId.make("thread-feedback-order");
     const messageItem = (input: {
