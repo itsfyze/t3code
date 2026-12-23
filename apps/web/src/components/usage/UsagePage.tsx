@@ -799,6 +799,14 @@ function PersistentModeSection({
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground">
+                  <T>Native goal tokens</T>
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {w.persistentMode.nativeGoal?.totalTokens ?? 0}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">
                   <T>Unknown mode tokens</T>
                 </span>
                 <span className="tabular-nums text-foreground">
@@ -825,6 +833,16 @@ function PersistentModeSection({
                     : gt`Unavailable`}
                 </span>
               </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">
+                  <T>Native goal est. cost</T>
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {w.persistentMode.nativeGoal?.hasEstimatedCost
+                    ? w.persistentMode.nativeGoal.estimatedCostUsd.toFixed(4)
+                    : gt`Unavailable`}
+                </span>
+              </div>
             </div>
           ))}
         </div>
@@ -847,6 +865,9 @@ function DurableInferenceSection({
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const [modeFilter, setModeFilter] = useState<"all" | "normal" | "persistent" | "native-goal">(
+    "all",
+  );
   const windows = [
     { key: "today", label: gt`Today`, value: accounting.windows.today },
     { key: "7d", label: gt`Last 7 days`, value: accounting.windows.last7Days },
@@ -858,106 +879,109 @@ function DurableInferenceSection({
     const base = formatUsd(v, locale);
     return unknown ? gt`${base} (partial)` : base;
   };
+  const pickTotals = (w: import("@t3tools/contracts").DurableUsageWindow) => {
+    if (modeFilter === "normal") return w.persistentMode.normal;
+    if (modeFilter === "persistent") return w.persistentMode.persistent;
+    if (modeFilter === "native-goal")
+      return w.persistentMode.nativeGoal ?? w.persistentMode.unknown;
+    return w.totals;
+  };
+  const allTime = accounting.windows.allTime;
+  const attributionRows = (
+    label: string,
+    rows: readonly {
+      key: string;
+      totalTokens: number;
+      estimatedCostUsd: number;
+      hasEstimatedCost: boolean;
+      actualReportedCostUsd: number;
+      hasActualReportedCost: boolean;
+    }[],
+  ) => (
+    <div className="rounded-lg border border-border/60 p-3">
+      <p className="text-xs font-medium text-foreground">{label}</p>
+      <div className="mt-2 space-y-1">
+        {rows.slice(0, 5).map((r) => (
+          <div key={r.key} className="flex items-center justify-between gap-2 text-xs">
+            <span className="truncate text-muted-foreground">{r.key}</span>
+            <span className="tabular-nums text-foreground">
+              {formatTokens(r.totalTokens, locale)} ·{" "}
+              {r.hasEstimatedCost ? formatUsd(r.estimatedCostUsd, locale) : gt`n/a`}
+              {r.hasActualReportedCost
+                ? ` / ${formatUsd(r.actualReportedCostUsd, locale)} actual`
+                : ""}
+            </span>
+          </div>
+        ))}
+        {rows.length === 0 ? <p className="text-xs text-muted-foreground">{gt`No data`}</p> : null}
+      </div>
+    </div>
+  );
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-foreground">{gt`Durable inference accounting`}</h2>
-        <p className="text-xs text-muted-foreground">{gt`Source: provider turn records (durable)`}</p>
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-muted-foreground">{gt`Mode filter`}</label>
+          <select
+            className="h-8 rounded-md border border-border/60 bg-background px-2 text-xs text-foreground"
+            value={modeFilter}
+            onChange={(e) =>
+              setModeFilter(e.target.value as "all" | "normal" | "persistent" | "native-goal")
+            }
+          >
+            <option value="all">{gt`All`}</option>
+            <option value="normal">{gt`Normal`}</option>
+            <option value="persistent">{gt`Persistent`}</option>
+            <option value="native-goal">{gt`Native goal`}</option>
+          </select>
+          <p className="text-xs text-muted-foreground">{gt`Source: provider turn records (durable)`}</p>
+        </div>
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {windows.map((w) => (
-          <div key={w.key} className="rounded-lg border border-border/60 p-3">
-            <p className="text-xs text-muted-foreground">{w.label}</p>
-            <p className="mt-1 text-lg font-semibold text-foreground tabular-nums">
-              {fmtMoney(
-                w.value.totals.estimatedCostUsd,
-                w.value.totals.hasEstimatedCost,
-                w.value.totals.hasUnknownPricing,
-              )}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {gt`Estimated API cost`} · {formatTokens(w.value.totals.totalTokens, locale)}{" "}
-              {gt`tokens`}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {gt`Actual reported charges`}:{" "}
-              {w.value.totals.hasActualReportedCost
-                ? formatUsd(w.value.totals.actualReportedCostUsd, locale)
-                : gt`Unavailable`}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {gt`Records`}: {formatCount(w.value.totals.recordCount, locale)} · {gt`Incomplete`}:{" "}
-              {formatCount(w.value.totals.incompleteRecords, locale)}
-            </p>
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-        {(
-          [
-            [gt`By provider (all time)`, accounting.windows.allTime.byProvider],
-            [gt`By account (all time)`, accounting.windows.allTime.byAccount],
-            [gt`By model (all time)`, accounting.windows.allTime.byModel],
-            [gt`By environment (all time)`, accounting.windows.allTime.byEnvironment],
-            [gt`By conversation (all time)`, accounting.windows.allTime.byConversation],
-          ] as const
-        ).map(([label, rows]) => (
-          <div key={label} className="rounded-lg border border-border/60 p-3">
-            <p className="text-xs font-medium text-foreground">{label}</p>
-            <div className="mt-2 flex flex-col gap-1">
-              {rows.length === 0 ? (
-                <p className="text-xs text-muted-foreground">{gt`No data`}</p>
-              ) : (
-                rows.slice(0, 6).map((row) => (
-                  <div key={row.key} className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="truncate text-muted-foreground">{row.key}</span>
-                    <span className="shrink-0 tabular-nums text-foreground">
-                      {fmtMoney(row.estimatedCostUsd, row.hasEstimatedCost, row.hasUnknownPricing)}
-                    </span>
-                  </div>
-                ))
-              )}
+        {windows.map((w) => {
+          const totals = pickTotals(w.value);
+          return (
+            <div key={w.key} className="rounded-lg border border-border/60 p-3">
+              <p className="text-xs text-muted-foreground">{w.label}</p>
+              <p className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                {fmtMoney(
+                  totals.estimatedCostUsd,
+                  totals.hasEstimatedCost,
+                  totals.hasUnknownPricing,
+                )}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {gt`Estimated API cost`} · {formatTokens(totals.totalTokens, locale)} {gt`tokens`}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {gt`Actual reported`}{" "}
+                {totals.hasActualReportedCost
+                  ? formatUsd(totals.actualReportedCostUsd, locale)
+                  : gt`Unavailable`}
+              </p>
+              {totals.hasUnknownPricing ? (
+                <p className="mt-1 text-xs text-muted-foreground">{gt`Pricing incomplete for some records`}</p>
+              ) : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="rounded-lg border border-border/60 p-3 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">
-          {gt`Persistent mode vs normal (all time)`}:{" "}
-        </span>
-        {gt`Persistent`}{" "}
-        {fmtMoney(
-          accounting.windows.allTime.persistentMode.persistent.estimatedCostUsd,
-          accounting.windows.allTime.persistentMode.persistent.hasEstimatedCost,
-          accounting.windows.allTime.persistentMode.persistent.hasUnknownPricing,
-        )}
-        {" · "}
-        {gt`Normal`}{" "}
-        {fmtMoney(
-          accounting.windows.allTime.persistentMode.normal.estimatedCostUsd,
-          accounting.windows.allTime.persistentMode.normal.hasEstimatedCost,
-          accounting.windows.allTime.persistentMode.normal.hasUnknownPricing,
-        )}
-        {" · "}
-        <T>Unknown</T>{" "}
-        {fmtMoney(
-          accounting.windows.allTime.persistentMode.unknown.estimatedCostUsd,
-          accounting.windows.allTime.persistentMode.unknown.hasEstimatedCost,
-          accounting.windows.allTime.persistentMode.unknown.hasUnknownPricing,
-        )}
-        {" · "}
-        {gt`Data completeness`}: {formatCount(accounting.dataCompleteness.totalRecords, locale)}{" "}
-        {gt`records`}, {formatCount(accounting.dataCompleteness.recordsWithEstimatedCost, locale)}{" "}
-        <T>priced</T>
-        {", "}
-        {formatCount(accounting.dataCompleteness.recordsWithActualReportedCost, locale)}{" "}
-        {gt`actual reported`},{" "}
-        {formatCount(accounting.dataCompleteness.recordsWithUnknownCost, locale)} {gt`unknown cost`}
-        {", "}
-        {formatCount(accounting.dataCompleteness.recordsWithIncompleteUsage, locale)}{" "}
-        {gt`incomplete usage`},{" "}
-        {formatCount(accounting.dataCompleteness.pricingSnapshotRecords, locale)}{" "}
-        {gt`with pricing snapshot`}.
+        <p>
+          <span className="text-foreground">{gt`Data completeness`}</span>:{" "}
+          {gt`${accounting.dataCompleteness.totalRecords} records`} ·{" "}
+          {gt`${accounting.dataCompleteness.recordsWithUnknownCost} unknown cost`} ·{" "}
+          {gt`${accounting.dataCompleteness.recordsWithIncompleteUsage} incomplete usage`} ·{" "}
+          {gt`${accounting.dataCompleteness.pricingSnapshotRecords} pricing snapshots`}
+        </p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {attributionRows(gt`By provider (all time)`, allTime.byProvider)}
+        {attributionRows(gt`By account (all time)`, allTime.byAccount)}
+        {attributionRows(gt`By model (all time)`, allTime.byModel)}
+        {attributionRows(gt`By environment (all time)`, allTime.byEnvironment)}
+        {attributionRows(gt`By session/conversation (all time)`, allTime.byConversation)}
       </div>
     </section>
   );
