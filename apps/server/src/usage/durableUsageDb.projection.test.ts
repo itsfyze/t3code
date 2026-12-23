@@ -1,13 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { projectionBackedFixtureLayer } from "../../testkit/ProjectionBackedFixture.ts";
 import { readDurableInferenceAccounting } from "./durableUsageDb.ts";
 
-const layer = Layer.mergeAll(NodeServices.layer, SqlitePersistence.layerMemory);
+const layer = projectionBackedFixtureLayer;
 
 describe("durableUsageDb projection-backed fixture", () => {
   it.effect("reads mode-filtered durable accounting from real migrated projection tables", () =>
