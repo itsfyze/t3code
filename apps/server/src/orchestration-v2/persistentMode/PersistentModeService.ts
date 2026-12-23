@@ -196,6 +196,7 @@ export const make = Effect.gen(function* () {
       planAnchorMarkdown: buildPersistentPlanAnchorMarkdown(withPhase),
     };
     yield* store.upsert(anchored);
+    yield* store.upsertStats(anchored);
     yield* PubSub.publish(updates, anchored);
     return anchored;
   });

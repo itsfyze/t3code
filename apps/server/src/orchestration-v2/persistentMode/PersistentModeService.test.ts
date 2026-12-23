@@ -287,4 +287,35 @@ it.layer(testLayer)("Persistent Mode watchdog", (it) => {
       assert.equal(recovered?.transitionReason, "recovered_after_restart");
     }),
   );
+
+  it.effect("persists durable stats rows idempotently by session id", () =>
+    Effect.gen(function* () {
+      const storeSvc = yield* PersistentModeStore.PersistentModeStore;
+      const service = yield* PersistentModeService.PersistentModeService;
+      const threadId = ThreadId.make("thread:persistent-mode-stats");
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        customDuration: null,
+      });
+      const before = yield* storeSvc.listStats();
+      const row1 = before.find((r) => r.threadId === threadId);
+      assert.equal(Boolean(row1), true);
+      assert.equal(row1?.status, "idle");
+
+      // re-configure/publish should upsert same session row, not duplicate
+      yield* service.configure({
+        threadId,
+        enabled: true,
+        preset: "unlimited",
+        customDuration: null,
+      });
+      const after = yield* storeSvc.listStats();
+      const rowsForThread = after.filter((r) => r.threadId === threadId);
+      assert.equal(rowsForThread.length, 1);
+      assert.equal((rowsForThread[0]?.continuationsCount ?? 0) >= 0, true);
+      assert.equal(rowsForThread[0]?.recoveryAttempts, 0);
+    }),
+  );
 });

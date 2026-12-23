@@ -316,6 +316,7 @@ import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import { readDurableInferenceAccounting } from "./usage/durableUsageDb.ts";
+import { readPersistentModeDashboardStats } from "./usage/persistentModeUsageStats.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -4426,7 +4427,20 @@ const layerWsRpc = (
                   ),
                 ),
               );
-              return durableInference ? { ...summary, durableInference } : summary;
+              const persistentMode = yield* readPersistentModeDashboardStats({
+                timeZone: input.timeZone,
+              }).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("failed to read persistent mode usage stats", { cause }).pipe(
+                    Effect.as(undefined),
+                  ),
+                ),
+              );
+              return {
+                ...summary,
+                ...(durableInference ? { durableInference } : {}),
+                ...(persistentMode ? { persistentMode } : {}),
+              };
             },
           ),
           [WS_METHODS.serverRefreshUsageRates]: (_input) => usage.refreshRates,

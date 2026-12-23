@@ -233,6 +233,41 @@ export const DurableInferenceAccounting = Schema.Struct({
 });
 export type DurableInferenceAccounting = typeof DurableInferenceAccounting.Type;
 
+export const PersistentModeStatsWindow = Schema.Struct({
+  activeMs: NonNegativeInt,
+  sessionCount: NonNegativeInt,
+  completedCount: NonNegativeInt,
+  cancelledCount: NonNegativeInt,
+  failedCount: NonNegativeInt,
+  blockedCount: NonNegativeInt,
+  interruptedCount: NonNegativeInt,
+  continuationCount: NonNegativeInt,
+  retryCount: NonNegativeInt,
+  recoveryCount: NonNegativeInt,
+  averageSessionMs: Schema.NullOr(NonNegativeInt),
+  longestSessionMs: Schema.NullOr(NonNegativeInt),
+});
+export type PersistentModeStatsWindow = typeof PersistentModeStatsWindow.Type;
+
+export const PersistentModeDashboardStats = Schema.Struct({
+  source: Schema.Literal("persistent_mode_session_stats"),
+  windows: Schema.Struct({
+    today: PersistentModeStatsWindow,
+    last7Days: PersistentModeStatsWindow,
+    last30Days: PersistentModeStatsWindow,
+    allTime: PersistentModeStatsWindow,
+  }),
+  totals: Schema.Struct({
+    activeMs: NonNegativeInt,
+    sessionCount: NonNegativeInt,
+    continuationCount: NonNegativeInt,
+    retryCount: NonNegativeInt,
+    recoveryCount: NonNegativeInt,
+    unavailableTokenCostAttribution: Schema.Boolean,
+  }),
+});
+export type PersistentModeDashboardStats = typeof PersistentModeDashboardStats.Type;
+
 export const UsageSummary = Schema.Struct({
   contractVersion: Schema.Number,
   readAt: Schema.String,
@@ -253,6 +288,8 @@ export const UsageSummary = Schema.Struct({
   notModified: Schema.optional(Schema.Literal(true)),
   /** Durable inference accounting from provider-turn storage; absent on older servers. */
   durableInference: Schema.optional(DurableInferenceAccounting),
+  /** Durable persistent-mode session statistics; absent on older servers. */
+  persistentMode: Schema.optional(PersistentModeDashboardStats),
 });
 export type UsageSummary = typeof UsageSummary.Type;
 

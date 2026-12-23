@@ -591,6 +591,9 @@ export function UsagePage() {
                   shown.environments.find((e) => e.summary?.durableInference)?.summary
                     ?.durableInference ?? null
                 }
+                persistentMode={
+                  shown.environments.find((e) => e.summary?.persistentMode)?.summary?.persistentMode ?? null
+                }
               />
             )}
           </WorkspacePageContainer>
@@ -623,6 +626,90 @@ export function UsagePage() {
         />
       ) : null}
     </AppRouteModal>
+  );
+}
+
+function formatDurationMs(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+}
+
+function PersistentModeSection({
+  stats,
+  durableInference,
+}: {
+  readonly stats: import("@t3tools/contracts").PersistentModeDashboardStats;
+  readonly durableInference: import("@t3tools/contracts").DurableInferenceAccounting | null;
+}) {
+  const gt = useGT();
+  const windows: Array<{ key: string; label: string; data: import("@t3tools/contracts").PersistentModeStatsWindow }> = [
+    { key: "today", label: gt`Today`, data: stats.windows.today },
+    { key: "7d", label: gt`7 days`, data: stats.windows.last7Days },
+    { key: "30d", label: gt`30 days`, data: stats.windows.last30Days },
+    { key: "all", label: gt`All time`, data: stats.windows.allTime },
+  ];
+  return (
+    <section className="rounded-xl border border-border/60 bg-card/40 p-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium text-foreground"><T>Persistent mode</T></h2>
+          <p className="text-xs text-muted-foreground"><T>Durable active working time and session outcomes. Idle, approval waits, paused, and disconnected waiting periods are excluded where measurable.</T></p>
+        </div>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {formatDurationMs(stats.totals.activeMs)} <T>active</T>
+        </span>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {windows.map((w) => (
+          <div key={w.key} className="rounded-lg border border-border/50 bg-background/30 p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-foreground">{w.label}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">{formatDurationMs(w.data.activeMs)}</p>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-2xs">
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Sessions</T></dt><dd className="tabular-nums text-foreground">{w.data.sessionCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Completed</T></dt><dd className="tabular-nums text-foreground">{w.data.completedCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Cancelled</T></dt><dd className="tabular-nums text-foreground">{w.data.cancelledCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Failed</T></dt><dd className="tabular-nums text-foreground">{w.data.failedCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Blocked</T></dt><dd className="tabular-nums text-foreground">{w.data.blockedCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Interrupted</T></dt><dd className="tabular-nums text-foreground">{w.data.interruptedCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Continuations</T></dt><dd className="tabular-nums text-foreground">{w.data.continuationCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Retries</T></dt><dd className="tabular-nums text-foreground">{w.data.retryCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Recoveries</T></dt><dd className="tabular-nums text-foreground">{w.data.recoveryCount}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground"><T>Avg</T></dt><dd className="tabular-nums text-foreground">{w.data.averageSessionMs == null ? gt`Unavailable` : formatDurationMs(w.data.averageSessionMs)}</dd></div>
+              <div className="col-span-2 flex justify-between gap-2"><dt className="text-muted-foreground"><T>Longest</T></dt><dd className="tabular-nums text-foreground">{w.data.longestSessionMs == null ? gt`Unavailable` : formatDurationMs(w.data.longestSessionMs)}</dd></div>
+            </dl>
+          </div>
+        ))}
+      </div>
+      {durableInference ? (
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {([
+            [gt`Today`, durableInference.windows.today],
+            [gt`7 days`, durableInference.windows.last7Days],
+            [gt`30 days`, durableInference.windows.last30Days],
+            [gt`All time`, durableInference.windows.allTime],
+          ] as const).map(([label, w]) => (
+            <div key={label} className="rounded-lg border border-border/40 bg-background/20 p-3 text-2xs">
+              <p className="mb-1 font-medium text-foreground">{label} <T>tokens/cost</T></p>
+              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Persistent tokens</T></span><span className="tabular-nums text-foreground">{w.persistentMode.persistent.totalTokens}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Normal tokens</T></span><span className="tabular-nums text-foreground">{w.persistentMode.normal.totalTokens}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Unknown mode tokens</T></span><span className="tabular-nums text-foreground">{w.persistentMode.unknown.totalTokens}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Persistent est. cost</T></span><span className="tabular-nums text-foreground">{w.persistentMode.persistent.hasEstimatedCost ? `${w.persistentMode.persistent.estimatedCostUsd.toFixed(4)}` : gt`Unavailable`}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-muted-foreground"><T>Normal est. cost</T></span><span className="tabular-nums text-foreground">{w.persistentMode.normal.hasEstimatedCost ? `${w.persistentMode.normal.estimatedCostUsd.toFixed(4)}` : gt`Unavailable`}</span></div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <p className="mt-3 text-2xs text-muted-foreground">
+        <T>Provider/account/model/environment breakdowns and actual-reported-vs-estimated cost separation are shown in durable inference accounting below. Per-session token/cost attribution can be unavailable when source metadata is missing.</T>
+      </p>
+    </section>
   );
 }
 
@@ -725,7 +812,7 @@ function DurableInferenceSection({
           accounting.windows.allTime.persistentMode.normal.hasUnknownPricing,
         )}
         {" · "}
-        {gt`Unknown`}{" "}
+        <T>Unknown</T>{" "}
         {fmtMoney(
           accounting.windows.allTime.persistentMode.unknown.estimatedCostUsd,
           accounting.windows.allTime.persistentMode.unknown.hasEstimatedCost,
@@ -734,11 +821,12 @@ function DurableInferenceSection({
         {" · "}
         {gt`Data completeness`}: {formatCount(accounting.dataCompleteness.totalRecords, locale)}{" "}
         {gt`records`}, {formatCount(accounting.dataCompleteness.recordsWithEstimatedCost, locale)}{" "}
-        {gt`priced`},{" "}
+        <T>priced</T>{", "}
         {formatCount(accounting.dataCompleteness.recordsWithActualReportedCost, locale)}{" "}
         {gt`actual reported`},{" "}
         {formatCount(accounting.dataCompleteness.recordsWithUnknownCost, locale)} {gt`unknown cost`}
-        , {formatCount(accounting.dataCompleteness.recordsWithIncompleteUsage, locale)}{" "}
+        {", "}
+        {formatCount(accounting.dataCompleteness.recordsWithIncompleteUsage, locale)}{" "}
         {gt`incomplete usage`},{" "}
         {formatCount(accounting.dataCompleteness.pricingSnapshotRecords, locale)}{" "}
         {gt`with pricing snapshot`}.
@@ -761,6 +849,7 @@ function UsageOverview({
   showChatGptSharing,
   onSelectModel,
   durableInference,
+  persistentMode,
 }: {
   readonly merged: MergedUsage;
   readonly shownWindow: UsageSummaryInput;
@@ -775,6 +864,7 @@ function UsageOverview({
   readonly showChatGptSharing: boolean;
   readonly onSelectModel: (key: string) => void;
   readonly durableInference: import("@t3tools/contracts").DurableInferenceAccounting | null;
+  readonly persistentMode: import("@t3tools/contracts").PersistentModeDashboardStats | null;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -828,6 +918,7 @@ function UsageOverview({
           {message}
         </p>
       ))}
+      {persistentMode ? <PersistentModeSection stats={persistentMode} durableInference={durableInference} /> : null}
       {durableInference ? <DurableInferenceSection accounting={durableInference} /> : null}
       <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
