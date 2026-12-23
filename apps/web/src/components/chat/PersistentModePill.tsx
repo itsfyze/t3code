@@ -32,19 +32,21 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { loadPersistentModeDefaults, usePersistentMode } from "./usePersistentMode";
 
-const PERSISTENT_MODE_WARNING_ACK_KEY = "t3code.persistentMode.warningAcknowledged.v1";
+export const PERSISTENT_MODE_WARNING_ACK_KEY = "t3code.persistentMode.warningAcknowledged.v1";
 
-function readPersistentModeWarningAcknowledged(): boolean {
+export function readPersistentModeWarningAcknowledged(storage?: Pick<Storage, "getItem"> | null): boolean {
   try {
-    return window.localStorage.getItem(PERSISTENT_MODE_WARNING_ACK_KEY) === "1";
+    const target = storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+    return target?.getItem(PERSISTENT_MODE_WARNING_ACK_KEY) === "1";
   } catch {
     return false;
   }
 }
 
-function savePersistentModeWarningAcknowledged(): void {
+export function savePersistentModeWarningAcknowledged(storage?: Pick<Storage, "setItem"> | null): void {
   try {
-    window.localStorage.setItem(PERSISTENT_MODE_WARNING_ACK_KEY, "1");
+    const target = storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+    target?.setItem(PERSISTENT_MODE_WARNING_ACK_KEY, "1");
   } catch {
     // Ignore storage failures.
   }
