@@ -36,9 +36,12 @@
 
 ### Workspace correctness
 
-- [~] Identify cause of mismatched workspace reports with evidence
-  - Evidence from code: thread launch stores `worktreePath` (ThreadLaunchService) and turn start resolves cwd as `thread.worktreePath ?? project.workspaceRoot` (ProviderTurnStartService); web/WS also resolve cwd as `thread.worktreePath ?? project.workspaceRoot` in many places. This is intentional for worktree isolation. Reports of "wrong workspace" likely come from contexts where project root is shown while execution correctly uses worktree (or vice versa) or from resumed sessions missing expected worktree metadata; no code change made without a reproducer.
-- [ ] Fix unintended launch/resume mismatches while preserving worktree isolation
+- [x] Identify cause of mismatched workspace reports with evidence
+  - Evidence (code): `ThreadLaunchService.ts` stores thread `worktreePath` for worktree launches (created/selected worktree path persisted). `ProviderTurnStartService.ts` resolves execution cwd as `thread.worktreePath ?? project?.workspaceRoot` (only loads project root when no worktreePath), and uses thread worktreePath for admission/path resolution. `ws.ts` terminal context returns `workspaceRoot: thread.thread.worktreePath ?? project.value.workspaceRoot` (line ~4874). This preserves intentional worktree isolation for new/resumed turns.
+- [~] Fix unintended launch/resume mismatches while preserving worktree isolation
+  - No concrete reproducer found in code for a new execution mismatch; execution paths prefer persisted thread worktree. Remaining risk: any UI/reporting surface that shows project root without also showing worktree path can look like a mismatch. No unsafe change applied without repro.
+- [x] Activation warning code verification (no screenshot/DOM runtime capture)
+  - `apps/web/src/components/chat/PersistentModePill.tsx` gates first enable on localStorage key `t3code.persistentMode.warningAcknowledged.v1`; shows dialog with risk/cost copy, max-allowance note, acknowledgement checkbox, Cancel/Enable actions; cancel closes without enabling; Enable requires checkbox and persists acknowledgement before calling configure. Uses Dialog primitives and labeled controls (keyboard-focusable by default). Build/typecheck pass.
 
 ### Verification and delivery
 
