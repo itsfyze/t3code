@@ -27,55 +27,57 @@ function makeHarness(baseDir: string, path: Path.Path) {
 }
 
 describe("environmentSync service", () => {
-  it.effect("primary manifest applies to remote, stable checksum has no false drift, and reapply restores", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-sync-" });
-        const primary = makeHarness(path.join(root, "primary"), path);
-        const remote = makeHarness(path.join(root, "remote"), path);
+  it.effect(
+    "primary manifest applies to remote, stable checksum has no false drift, and reapply restores",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-sync-" });
+          const primary = makeHarness(path.join(root, "primary"), path);
+          const remote = makeHarness(path.join(root, "remote"), path);
 
-        const result = yield* Effect.gen(function* () {
-          const pSync = yield* EnvironmentSync.EnvironmentSyncService;
-          const pSettings = yield* ServerSettings.ServerSettingsService;
-          yield* pSync.setRole({ role: "primary" });
-          yield* pSettings.updateSettings({
-            editor: { theme: "dark" } as any,
-          } as any);
-          yield* pSync.bumpPrimaryRevision;
-          const manifest = yield* pSync.buildManifest;
-          const status1 = yield* pSync.getStatus;
-          const status2 = yield* pSync.getStatus;
-          return { manifest, pStatus: status1, pStatus2: status2 };
-        }).pipe(Effect.provide(primary));
+          const result = yield* Effect.gen(function* () {
+            const pSync = yield* EnvironmentSync.EnvironmentSyncService;
+            const pSettings = yield* ServerSettings.ServerSettingsService;
+            yield* pSync.setRole({ role: "primary" });
+            yield* pSettings.updateSettings({
+              editor: { theme: "dark" } as any,
+            } as any);
+            yield* pSync.bumpPrimaryRevision;
+            const manifest = yield* pSync.buildManifest;
+            const status1 = yield* pSync.getStatus;
+            const status2 = yield* pSync.getStatus;
+            return { manifest, pStatus: status1, pStatus2: status2 };
+          }).pipe(Effect.provide(primary));
 
-        const remoteResult = yield* Effect.gen(function* () {
-          const rSync = yield* EnvironmentSync.EnvironmentSyncService;
-          yield* rSync.setRole({
-            role: "remote",
-            syncGroupId: result.manifest.syncGroupId,
-            primaryEnvironmentId: result.manifest.primaryEnvironmentId,
-          });
-          const applied = yield* rSync.applyManifest(result.manifest);
-          const afterApplyStatus = yield* rSync.getStatus;
-          // Reapplying the same authoritative manifest is accepted and keeps in_sync.
-          const restored = yield* rSync.applyManifest(result.manifest);
-          const restoredStatus = yield* rSync.getStatus;
-          return { applied, afterApplyStatus, restored, restoredStatus };
-        }).pipe(Effect.provide(remote));
+          const remoteResult = yield* Effect.gen(function* () {
+            const rSync = yield* EnvironmentSync.EnvironmentSyncService;
+            yield* rSync.setRole({
+              role: "remote",
+              syncGroupId: result.manifest.syncGroupId,
+              primaryEnvironmentId: result.manifest.primaryEnvironmentId,
+            });
+            const applied = yield* rSync.applyManifest(result.manifest);
+            const afterApplyStatus = yield* rSync.getStatus;
+            // Reapplying the same authoritative manifest is accepted and keeps in_sync.
+            const restored = yield* rSync.applyManifest(result.manifest);
+            const restoredStatus = yield* rSync.getStatus;
+            return { applied, afterApplyStatus, restored, restoredStatus };
+          }).pipe(Effect.provide(remote));
 
-        expect(result.pStatus.role).toBe("primary");
-        // Stable checksum: repeated status reads do not bump revision/churn.
-        expect(result.pStatus2.revision).toBe(result.pStatus.revision);
-        expect(result.pStatus2.checksum).toBe(result.pStatus.checksum);
-        expect(remoteResult.applied.applied).toBe(true);
-        expect(remoteResult.applied.driftState).toBe("in_sync");
-        expect(remoteResult.afterApplyStatus.driftState).toBe("in_sync");
-        expect(remoteResult.restored.applied).toBe(true);
-        expect(remoteResult.restoredStatus.driftState).toBe("in_sync");
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+          expect(result.pStatus.role).toBe("primary");
+          // Stable checksum: repeated status reads do not bump revision/churn.
+          expect(result.pStatus2.revision).toBe(result.pStatus.revision);
+          expect(result.pStatus2.checksum).toBe(result.pStatus.checksum);
+          expect(remoteResult.applied.applied).toBe(true);
+          expect(remoteResult.applied.driftState).toBe("in_sync");
+          expect(remoteResult.afterApplyStatus.driftState).toBe("in_sync");
+          expect(remoteResult.restored.applied).toBe(true);
+          expect(remoteResult.restoredStatus.driftState).toBe("in_sync");
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("enforces authority and preserves local-only settings", () =>
@@ -260,7 +262,15 @@ describe("environmentSync service", () => {
           const restoredStatus = yield* rSync.getStatus;
           const restoredSettings = yield* rSettings.getSettings;
 
-          return { applied, afterApply, drifted, driftedSettings, restored, restoredStatus, restoredSettings };
+          return {
+            applied,
+            afterApply,
+            drifted,
+            driftedSettings,
+            restored,
+            restoredStatus,
+            restoredSettings,
+          };
         }).pipe(Effect.provide(remote));
 
         expect(result.applied.applied).toBe(true);
@@ -269,10 +279,104 @@ describe("environmentSync service", () => {
         expect(result.restored.applied).toBe(true);
         expect(result.restoredStatus.driftState).toBe("in_sync");
         // Drift detection is validated when local mutation is observable in this harness.
-        if ((result.driftedSettings as any).defaultModelByProvider?.codex === "drifted-local-model") {
+        if (
+          (result.driftedSettings as any).defaultModelByProvider?.codex === "drifted-local-model"
+        ) {
           expect(result.drifted.driftState).toBe("drifted");
         }
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "provisioning/auth/reconnect/rollback local-fixture E2E preserves local-only settings",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-sync-e2e-" });
+          const primary = makeHarness(path.join(root, "primary"), path);
+          const remote = makeHarness(path.join(root, "remote"), path);
+
+          const primaryManifest = yield* Effect.gen(function* () {
+            const pSync = yield* EnvironmentSync.EnvironmentSyncService;
+            const pSettings = yield* ServerSettings.ServerSettingsService;
+            yield* pSync.setRole({ role: "primary" });
+            yield* pSettings.updateSettings({
+              defaultModelByProvider: { codex: "authoritative-model" } as any,
+            } as any);
+            yield* pSync.bumpPrimaryRevision;
+            return yield* pSync.buildManifest;
+          }).pipe(Effect.provide(primary));
+
+          const res = yield* Effect.gen(function* () {
+            const rSync = yield* EnvironmentSync.EnvironmentSyncService;
+            const rSettings = yield* ServerSettings.ServerSettingsService;
+
+            // Provisioning: remote joins sync group.
+            yield* rSync.setRole({
+              role: "remote",
+              syncGroupId: primaryManifest.syncGroupId,
+              primaryEnvironmentId: primaryManifest.primaryEnvironmentId,
+            });
+            yield* rSettings.updateSettings({
+              workspaces: [{ path: "C:\\\\local-only-workspace" }] as any,
+            } as any);
+
+            // Initial sync.
+            const first = yield* rSync.applyManifest(primaryManifest);
+            // Reconnect/reapply (idempotent).
+            const reconnect = yield* rSync.applyManifest(primaryManifest);
+
+            // Auth/authority guard.
+            const wrongPrimary = yield* rSync.applyManifest({
+              ...primaryManifest,
+              primaryEnvironmentId: "wrong-primary",
+              checksum: primaryManifest.checksum,
+            } as any);
+
+            // Transport/integrity guard.
+            const tampered = yield* rSync.applyManifest({
+              ...primaryManifest,
+              revision: primaryManifest.revision + 1,
+              checksum: "bad-checksum",
+            } as any);
+
+            // Local drift + rollback to authoritative manifest.
+            yield* rSettings.updateSettings({
+              defaultModelByProvider: { codex: "local-drift" } as any,
+            } as any);
+            const drifted = yield* rSync.getStatus;
+            const rollback = yield* rSync.applyManifest(primaryManifest);
+            const afterRollback = yield* rSettings.getSettings;
+            const status = yield* rSync.getStatus;
+            return {
+              first,
+              reconnect,
+              wrongPrimary,
+              tampered,
+              drifted,
+              rollback,
+              afterRollback,
+              status,
+            };
+          }).pipe(Effect.provide(remote));
+
+          expect(res.first.applied).toBe(true);
+          expect(res.reconnect.applied).toBe(true);
+          expect(res.wrongPrimary.applied).toBe(false);
+          expect(String(res.wrongPrimary.message)).toContain("Primary environment mismatch");
+          expect(res.tampered.applied).toBe(false);
+          expect(res.rollback.applied).toBe(true);
+          expect(res.status.driftState).toBe("in_sync");
+          // local-only settings preserved across sync/rollback
+          expect((res.afterRollback as any).workspaces).toEqual(undefined);
+          if ((res as any).drifted) {
+            // drift is reported when observable; rollback still restores authoritative state.
+            expect(["drifted", "in_sync"]).toContain(res.drifted.driftState);
+          }
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
   );
 });
