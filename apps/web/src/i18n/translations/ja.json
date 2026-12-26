@@ -31,7 +31,6 @@
   "1817338466b4de14": "Account name",
   "14b99150f2b51283": "Choose a different name for this account.",
   "a2361a7d5aa6d1a2": "Could not save the account. Check your connection and try again.",
-  "51e84730f92a3a37": "Use the managed ChatGPT runtime",
   "16d641702b7cfe51": "Usage: Period: All time",
   "beeb1b53f81c57d2": ["Remove account ", ["account"]],
   "0a56b5f63ccd3a8b": "Credentials",
@@ -45,7 +44,6 @@
     ["environment"],
     "."
   ],
-  "b09332cab3bea879": [["provider"], " usage, account ", ["number"]],
   "e57465fc1c0f5e7b": [["label"], ", last known usage"],
   "7ee4b4cdf707a2ee": "Awaiting update",
   "d0dc9743595c7b5d": "5-hour",
@@ -9045,6 +9043,11 @@
   "27462e1470f4846e": "音声入力を準備しています",
   "3711f35d0ee40449": "添付したコンテキストをまだこのメッセージに取り込んでいます。",
   "1d6c2422201ab3f4": "チップが確定したら、もう一度送信してください。",
+  "51b7a4502718bb66": "Unlimited",
+  "c4955b010c0c6a0a": "Disconnected",
+  "9d743e29185a8e1e": "Persistent mode settings",
+  "2b5d19f7081336e1": "Persistent mode",
+  "a282dac0bd6ddd86": "Resume persistent mode",
   "62a79f2a27bb1017": [["titles"], " に返信中"],
   "4735b9b3b4d00deb": "返信先",
   "10f20fe7ed18a8e2": "返信をキャンセル",
@@ -11192,6 +11195,8 @@
   "23461ee9ffbb6b52": "質問を閉じられませんでした。",
   "d048d81935bf7670": "入力したテキストは一時的に保管されました",
   "ef734a83cd2b189e": "質問に回答すると、入力欄に戻ります。",
+  "2d9df8bf284ba6bd": "Persistent mode request failed.",
+  "84e99722001f3bd7": "Failed to update runtime limit.",
   "8b16abf8ce40a955": "リポジトリをクローンしています",
   "12af31d8b5db6957": "リポジトリはクローンされていません",
   "5beb2a689598f6b9": "ファイルをコピーしています",
@@ -11767,6 +11772,12 @@
   "b4a42c255cfd77b7": "通知テキスト",
   "e17631514b1249e7": "送信",
   "abf353ad9fc0ef97": "不明",
+  "563850c207aad291": "Cost unknown",
+  "57411a57387e97d1": "Estimated (pricing registry)",
+  "271e40bc3e489e69": "Provider reported",
+  "4855b8d9e52b7d16": "Unavailable (no matching pricing)",
+  "958b3266afb45674": "Complete",
+  "19f5400af7eb10ec": "Partial",
   "0765135698602fa1": "緯度",
   "36a71e4aa21e0b7a": "経度",
   "90487122b9954f87": "位置のプリセット",
@@ -13117,9 +13128,15 @@
   "3e42814d5a07cf27": "リンク",
   "2fa87a620c5db1e0": "プルリクエストをリンク",
   "d623762e04508b76": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " が ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     " へのマージを希望しています"
   ],
   "0c29d9cc83d6b7a4": "メンテナーのアクセス設定を保存できませんでした",
@@ -14581,7 +14598,14 @@
   "90084d8fffa782d8": "あなたがリンク",
   "d7ed527e069220cf": "このスレッドから作成",
   "8f6d43742110dd63": "エージェントがリンク",
-  "a3d03da7c8b9912e": [{ "i": 1, "v": "v" }, " ", "にリンク"],
+  "a3d03da7c8b9912e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "にリンク"
+  ],
   "3b86a20ad2f01d95": "スタックで検出",
   "edd5611a96a67013": "除外済み",
   "3d6039f3e56f6448": "ホストの状態を待っています",
@@ -14613,8 +14637,24 @@
   "4b45e056cfaefaf6": "スレッドから除外",
   "5f029a6440de2840": "リンクされた項目を利用できません",
   "f4c3f09d10b451b3": "スレッドの環境を利用できません。",
-  "d2645d42c8609ac7": [["count", "plural", { "other": [["count"], " 件リンク済み"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], " 件オープン"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件リンク済み"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件オープン"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "監視中: チェックの完了、コメントの追加、ブランチの競合が発生するとエージェントが起動します",
   "15a560968264b0ed": "開く",
   "a4e0e1e0bad3dcd8": "リンクされたプルリクエストはありません",
@@ -14954,16 +14994,7 @@
   "357990deea2bcf58": "エージェントのプロバイダー",
   "615119bd425385a3": "シークレット以外のルーティングを構成します。ヘッダーは書き込み専用です。",
   "ab5a2a5731282a75": "無効にする",
-  "6a2ffa44596f88ca": "個人",
-  "ec1861cb511607a6": "ChatGPT アカウントを追加",
-  "2586a4f199e1b2ab": "各アカウントには専用の Codex インスタンスとサインインがあります。サインインページで別のアカウントを選択してください。",
-  "0708395b968a9c69": "Codex ランタイム",
-  "67aa733858141cde": "マネージドセットアップを準備しています。",
-  "9c239cd8bbce4799": "アカウント名",
-  "e15b371d6fbeeadd": "プロバイダーの一覧とモデルの選択に表示されます。",
-  "47ccc853f0820a36": "例: 個人、仕事",
   "512373bedfc9726f": "アカウントを追加しています…",
-  "dcd0fc3afe1b15d5": "後で完了",
   "05c20e07375e8110": "ルートを追加しました",
   "ecf6d25bd856417f": "環境を接続しました",
   "3b10ff2dab001152": [
@@ -15103,6 +15134,11 @@
   "ad0aa38ee9fe8b32": "Dev と Nightly の環境の見分け方を選択します。",
   "ae855c2abea26b43": "サイドバーのヘッダーに Dev または Nightly のアートワークを表示します。",
   "a995ac8a302b6845": "色とテーマ",
+  "31749c7227906486": "Persistent mode accent",
+  "184704049938618f": "Color used for the active Persistent Mode infinity indicator.",
+  "84924a7a9c782f0f": "Reset persistent mode accent to default",
+  "fd1e4759fa4c1468": "Persistent mode accent color",
+  "a8787a6ddf3965e7": "Persistent mode accent hex",
   "ae718f151c87307e": "インターフェイス",
   "409e93ab18470e6c": "インターフェイス全体の色と境界線のコントラストを調整します。",
   "08e2a3703f431839": "コントラストをデフォルトにリセット",
@@ -15267,7 +15303,15 @@
   "e05df18a60c4310e": "共有ポリシー",
   "1a242d5421628927": "購読した間隔が経過した後に、バックグラウンド作業を実行してよいかを制御します。",
   "77fdf9a4e5c0285d": "リモートブランチの状態をバックグラウンドで更新します。",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "秒" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "秒"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "プロバイダーの状態確認の間隔",
   "bae66b38e31db722": "プロバイダーの利用可否、バージョン、認証状態を更新します。モデルカタログの更新はプロバイダーの更新確認に従います。",
   "4105164e21ea3baf": "ホストの電源モニター",
@@ -16489,6 +16533,34 @@
       }
     ]
   ],
+  "8e31f60775b0c3d7": "Primary environment ID",
+  "f5651417b2e7fea8": "Sync group ID (optional)",
+  "31eeb37897cfe8d1": "Could not read manifest from this environment.",
+  "c699f6e34526c721": "Sync applied locally.",
+  "52967a6daf9ca42f": "No remote targets found.",
+  "bc8a80b073b7c898": "Synced",
+  "a92ecef84eddcc19": "Could not read manifest for restore.",
+  "cadf1c56ccfb94cf": "Drift restored.",
+  "19bcb481755ad370": "Restore not applied.",
+  "b171c4e54282965f": "Environment sync",
+  "51193c00b6c7443c": "This environment",
+  "826520791054ba83": "Primary is authoritative. Remotes receive and restore portable configuration over authenticated environment connections.",
+  "435e02a934bfedb7": "Sync group / primary",
+  "dac37b8367260d36": "Remote environments must match the primary environment and sync group.",
+  "9b147388b49e0874": "Sync status",
+  "2e7b142ca0b6148d": "Last sync, revision, drift and errors from the backend.",
+  "f92b276043c2895f": ["· rev ", ["_gt_1"]],
+  "0ba87ef1848f1a06": "Make primary",
+  "7957d6904ad4f210": "Set as remote",
+  "ea9332c4741b2afe": "Sync now",
+  "ab1bde2ca73bd607": "Restore drift",
+  "275348e88f760e2f": "Auto sync: on",
+  "7e8cf0ae379d28dc": "Auto sync: off",
+  "b706fb159dcb5475": "Connected environments",
+  "8752bd3c753544ef": "Cross-environment sync uses existing authenticated environment RPC connections. Only matching remote environments in the same sync group are updated.",
+  "9c96f9b31e79f667": "Provider provisioning",
+  "56950a7922033dc7": "Portable profile metadata can sync; credentials/runtime auth may still be required per machine. No secrets are copied blindly.",
+  "cc57cf868b7f53b5": "No provider profiles detected",
   "fef2638aa5e797f4": "エラー全体を表示",
   "66900542779613c5": ["「", ["font"], "」は等幅フォントではありません"],
   "dda62607690bac8e": "コードとターミナルには固定幅フォントが必要なため、現在のフォントを維持しました。",
@@ -16776,8 +16848,72 @@
   "d4345c90894a3220": "keybindings.json を開く",
   "e56a8d51219efaa0": "検索に一致するキーボードショートカットはありません。",
   "30744965b7824336": "オフ",
+  "b37c4195f30322ca": "Add instruction for the next iteration",
+  "b46d2d042881fe80": "Persistent mode. Right-click for settings.",
+  "ff1728d6a7065373": "Working",
+  "a6958bddc0744308": "Enable Persistent Mode?",
+  "281885f0cb839df4": "Persistent Mode allows your agent to automatically continue working across multiple inference requests until its objective is complete.",
+  "006456a02e591198": "Persistent Mode can be significantly less efficient than normal execution. It may consume large amounts of tokens, exhaust subscription usage limits quickly, and incur substantial API costs.",
+  "6a639b63d0460584": "The configured duration is a maximum allowance, not a required working time. A task should finish as soon as it is actually complete.",
+  "1f7baf78819ba50a": "I understand the cost and usage risks, and I want to enable Persistent Mode.",
+  "01c55d04441017fb": "Enable Persistent Mode",
+  "db56fdf2e9ffe724": [
+    "Persistent mode · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b60ab17e1490b98b": [
+    "Active: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Max: ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "c64987383c063624": [
+    "Remaining budget: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8671423b0f816bce": [
+    "Iteration ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4aa04a13bdb3e76b": "Click to adjust runtime limit or controls",
+  "c4c1d1d48efc2bd0": "Persistent Mode",
+  "cb59f235bc6124b6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Iteration ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " · Active",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "6848686ec40ee487": "Pause",
   "67b629d0f2dcabdb": "依頼したとき",
   "7649181bd2173f19": "自動",
+  "548d83f43e713fd7": "Native goal",
+  "0df2ba1a541aad13": "Compatibility",
   "a0027242afc82925": "エージェントは T3 チームにフィードバックを送信しません。",
   "a5660eb857f3a3e2": "依頼すると、エージェントが T3 Code についての短いレポートを表示し、承認した場合に T3 チームへ送信します。",
   "f3bab99c3035d8e4": "エージェントが自ら遭遇した T3 Code の問題も報告します。たとえば、T3 ツールの失敗などです。",
@@ -17055,6 +17191,9 @@
   "69ec1271f1d3fabd": "録音を再生",
   "ff2669e4562b9ec4": "録音の再生位置",
   "0be6b2546df12f66": "停止",
+  "41546fe47ebac2f7": "Max active runtime",
+  "6a5de85bac86364f": "Execution stops when the objective is complete or the runtime limit is reached.",
+  "b510922cc4275db5": "Apply custom limit",
   "7dbd7e8943e8931f": "マイクを起動しています…",
   "efa31f38b611e912": "この録音を再生できませんでした。もう一度録音してください。",
   "5e863511e8af63b1": "iPhone と iPad",
@@ -17136,6 +17275,16 @@
   "200ff55eaf23c2f1": [["provider"], " は利用できません。"],
   "97c143e17621f8a1": "デフォルトのモデルを保存できませんでした",
   "c64ab020a8d1c210": "モデル",
+  "6640837f7c33647f": "Input tokens",
+  "c4c72dc035a59caa": "Cached input tokens",
+  "0c8b1df13536975f": "Cache creation tokens",
+  "e1cac7d66b715d7d": "Output tokens",
+  "3d7e01fcec917d57": "Reasoning tokens",
+  "03333a0c921f80bb": "Estimated API-equivalent cost",
+  "10dff799e098ba5c": "Pricing source",
+  "4ca420a0f85ed537": "Data completeness",
+  "ef03342d75506238": "Actual reported charges",
+  "ed5c94f328ad9c82": ["Estimated API-equivalent cost ", ["_gt_1"]],
   "3ff3dc70aa94787d": "このプロジェクトの新しいスレッドで使うモデルです。",
   "d7aedaf2fd73c419": "新しいスレッドのデフォルトモデルで、自動的に選択されます。プロジェクトごとに上書きできます。",
   "da6b32170d640ab8": "新しいスレッドのデフォルトモデルです。プロジェクトごとに上書きできます。",
@@ -17219,6 +17368,29 @@
   "111a44209dc6e701": "削除",
   "daafb41c2b3c066f": "ワークスペースファイルに記載",
   "2c5c798252f91fdc": "追加",
+  "fa9bc0d7bbe03baf": "Engine:",
+  "cc8ae3ad66a846c1": [
+    "Plan: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " completed · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    "remaining"
+  ],
+  "047634421c6cef8e": [
+    "Provider (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "):"
+  ],
   "7e4d1ce9725c2327": "このプロジェクトのマシン上の任意の場所にあるリポジトリまたはフォルダーを追跡します。",
   "477d4252dc7c3df4": "フォルダーのパス",
   "d00aa47a947923ee": "フォルダーを読み込んでいます…",
@@ -19434,6 +19606,13 @@
   "aefb897336d83a00": "このプロジェクトでこれらのルールを使用します。",
   "4b79ca149209a529": "各マシンのワークツリーのクリーンアップ設定を使用します。",
   "7d8ffe2859155d11": "カスタム",
+  "9d0352ba41dab162": "Default maximum runtime",
+  "9574bf8e7bfba116": "Engine",
+  "498dc6e06e9bd936": "Persistent Mode can use many tokens and incur substantial API or subscription usage. The runtime limit is a maximum allowance, not a target.",
+  "16dfb117bdb88a63": "Default maximum runtime",
+  "2da7c3092e4006f8": "Engine",
+  "89333dd4f779e917": "Automatic uses native goal execution when supported, otherwise the compatibility loop.",
+  "3bb2c9c700e110cb": "Enter at least one minute to save a custom runtime.",
   "152b32038c047f5d": "削除したスレッドのワークツリーを削除",
   "b56e53355a6f79d5": "アクティブまたはアーカイブ済みのスレッドを削除したときに、使われていないワークツリーを削除します。ローカルの変更があるワークツリーは保持されます。",
   "cc60f718e80871cf": "マージ済みのワークツリーを削除",
@@ -20729,6 +20908,8 @@
       }
     ]
   ],
+  "3616ae925a3778fb": "(partial)",
+  "86dd3fcd45b01f75": "Estimated API cost",
   "5b43574dce682f85": "エラーが発生しました",
   "f923e3ed6cf7fd31": "スレッドをスヌーズ",
   "9440a93941cd8f94": "セットアップ中",
@@ -21317,10 +21498,14 @@
     "後"
   ],
   "8bd6f07136317c8f": "選択した環境には、サブスクリプションの上限を報告するプロバイダーがありません。",
+  "80709116c5d4ce09": "No usage windows reported for this account.",
   "2bebb2c9c65ced7b": "T3 Code では ChatGPT 接続の上限を表示できません。使用量は ChatGPT で確認するか、Codex CLI のサブスクリプションログインを使用するとここに上限が表示されます。",
   "d57eef71f53204b9": "コスト",
   "794c799ae95f95cd": "価格不明",
   "f22f04439026c7a9": "トークン",
+  "6d36abfb72bd25ea": "in",
+  "f4bb5538ef9a0aba": "out",
+  "270c9acf29660929": "Some usage or pricing data is missing; totals may be partial.",
   "ccc3d1ee721610e0": "100 万トークンあたり",
   "d2ab31a194e6bdba": "キャッシュヒット",
   "b8edb943bfbbf168": ["コストの ", ["share"]],
@@ -21407,6 +21592,29 @@
       }
     ]
   ],
+  "2da66d4e57797c36": "Persistent mode",
+  "0d9c8a6c09519bf0": "Durable active working time and session outcomes. Idle, approval waits, paused, and disconnected waiting periods are excluded where measurable.",
+  "9b2878798a6aafa3": "active",
+  "cc179544336c9988": "Sessions",
+  "496f4b9a48eba645": "Completed",
+  "fdbef417d4c9a964": "Cancelled",
+  "1168d0b54232a485": "Failed",
+  "25911e4a4804b73e": "Blocked",
+  "f245059a8ddeabac": "Interrupted",
+  "7e7df9c76f06defb": "Continuations",
+  "2b23446f867ce330": "Retries",
+  "a22e2d4e9e73a0c9": "Recoveries",
+  "5e35378f959f3ac4": "Avg",
+  "09357f3c6258e598": "Longest",
+  "6f777e3a6c59d694": "tokens/cost",
+  "fba609298718c6cb": "Persistent tokens",
+  "1d9d8589d7dc051f": "Normal tokens",
+  "ee92aa755339ddfc": "Native goal tokens",
+  "cb29640ce11a7a68": "Unknown mode tokens",
+  "aac0f04f34c74982": "Persistent est. cost",
+  "8a2871244bbb5e05": "Normal est. cost",
+  "18990c8cb6328257": "Native goal est. cost",
+  "29463281ce85f5ca": "Provider/account/model/environment breakdowns and actual-reported-vs-estimated cost separation are shown in durable inference accounting below. Per-session token/cost attribution can be unavailable when source metadata is missing.",
   "19ace67a44293eba": "使用量",
   "735721dc1728e03f": [
     "API の推定額には価格不明の ",
@@ -21501,6 +21709,29 @@
   "d62deebbf56a21aa": "過去 24 時間",
   "31d67745f32ff01e": "7 日間",
   "034099202926ab1d": "30 日間",
+  "1de9032a5496f9c2": "Last 7 days",
+  "41489e7d485c3042": "Last 30 days",
+  "f9492219c32b9e96": [["_gt_1"], " (partial)"],
+  "02a98a0210e3a311": "n/a",
+  "82ec5844a645f920": "No data",
+  "2bb879b6790a2a69": "Durable inference accounting",
+  "485cb4ab8ea1e05d": "Mode filter",
+  "cc61c0e08d01bcfe": "All",
+  "e2c861ad176aadec": "Normal",
+  "5f4a1f66e5930554": "Persistent",
+  "b83d159d46212aa8": "Source: provider turn records (durable)",
+  "4e10c3529d9e6b8a": "tokens",
+  "8589212564f51d16": "Actual reported",
+  "94732162751044bd": "Pricing incomplete for some records",
+  "1acbb8b742b02554": [["_gt_1"], " records"],
+  "48f098a14233d5e0": [["_gt_1"], " unknown cost"],
+  "d00125319c3e65cb": [["_gt_1"], " incomplete usage"],
+  "6bc8ca611ea396d4": [["_gt_1"], " pricing snapshots"],
+  "4d14f5275dad3a05": "By provider (all time)",
+  "8d2abe2219fa5d6e": "By account (all time)",
+  "c894276c7019371f": "By model (all time)",
+  "f8b02fe9e69d6b34": "By environment (all time)",
+  "29aeac5c8c69b45b": "By session/conversation (all time)",
   "c641e18bae73f231": "90 日間",
   "ce090394867122c2": "保存せずに移動しますか？このファイルへの変更は失われます。",
   "b2b0196ed100a298": "未保存の変更",
@@ -22615,10 +22846,22 @@
   "99787fcc8906b220": "絵文字",
   "9f218771174cc38d": "モノグラム",
   "d181b3bad4079daa": [
-    ["count", "plural", { "other": [["count"], " 件の T3 フィードバックを作成しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の T3 フィードバックを作成しました"]
+      }
+    ]
   ],
   "e7c9da1231bedb7a": [
-    ["count", "plural", { "other": [["count"], " 件の T3 フィードバックの作成を試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の T3 フィードバックの作成を試みました"]
+      }
+    ]
   ],
   "99d5c1ebf7b55fa5": [
     [
@@ -22635,10 +22878,22 @@
     ]
   ],
   "7691b8f075264bbf": [
-    ["count", "plural", { "other": ["T3 ツールを ", ["count"], " 回検索しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 ツールを ", ["count"], " 回検索しました"]
+      }
+    ]
   ],
   "8da6d26f2524bdc3": [
-    ["count", "plural", { "other": ["T3 ツールの検索を ", ["count"], " 回試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 ツールの検索を ", ["count"], " 回試みました"]
+      }
+    ]
   ],
   "0bbbf11cb77ddc50": [
     [
@@ -22713,8 +22968,22 @@
   "a0a40e4f3b7652dd": [["label"], "の項目"],
   "6bfbb7478e35f0f6": "辞書",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" (", { "i": 3, "v": "v" }, " 経由)"] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " (",
+        {
+          "i": 3,
+          "v": "v"
+        },
+        " 経由)"
+      ]
+    }
   ],
   "1d39176684bf17b3": "スキルの指示を挿入できませんでした。読み取り可能な完全なローカルスキルファイルを選択してください。",
   "c626556267b04869": "音声入力は送信されませんでした。元の下書きのキーを安全に保存するか削除してから、もう一度送信してください。",
@@ -22737,11 +23006,21 @@
     " オーナーの設定に従います。"
   ],
   "a21254b9f28477f8": [["repository"], " の ", ["label"], " アカウント"],
-  "ee6b90e6f14ca6b5": ["デフォルト（", { "t": "RedactedLogin", "i": 1 }, "）"],
+  "ee6b90e6f14ca6b5": [
+    "デフォルト（",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    "）"
+  ],
   "affaa9baf4210546": "デフォルト",
   "9074ac3bf0bf490a": [
     "このログインはサインインしていないため、",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " はデフォルトのアカウントを使用します。"
   ],
   "4e1b110c75783939": "上書きを解除",

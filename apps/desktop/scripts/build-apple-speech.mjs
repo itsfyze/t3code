@@ -13,7 +13,9 @@ const { values } = NodeUtil.parseArgs({
   options: { output: { type: "string" }, arch: { type: "string", default: hostArch } },
 });
 // Packaging passes --output and must not ship without the helper; dev builds only lose the option.
-const required = values.output !== undefined;
+// CI can opt out when the runner lacks Xcode 26 (on-device dictation will be unavailable).
+const required =
+  values.output !== undefined && process.env.T3CODE_ALLOW_MISSING_APPLE_SPEECH !== "1";
 
 if (hostPlatform !== "darwin") {
   if (required) throw new Error("The Apple Speech helper can only be built on macOS.");

@@ -18,6 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as PersistentModeService from "./orchestration-v2/persistentMode/PersistentModeService.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
@@ -251,6 +252,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
+import * as EnvironmentSyncService from "./environmentSync.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
@@ -313,6 +315,8 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
+import { readDurableInferenceAccounting } from "./usage/durableUsageDb.ts";
+import { readPersistentModeDashboardStats } from "./usage/persistentModeUsageStats.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -1232,6 +1236,12 @@ const SERVER_CONFIG_WS_RPC_TAGS = [
   WS_METHODS.serverGetConfig,
   WS_METHODS.subscribeServerConfig,
   WS_METHODS.serverGetSettings,
+  WS_METHODS.environmentSyncGetStatus,
+  WS_METHODS.environmentSyncSetRole,
+  WS_METHODS.environmentSyncGetManifest,
+  WS_METHODS.environmentSyncApplyManifest,
+  WS_METHODS.environmentSyncSetAutoSync,
+  WS_METHODS.environmentSyncSetAppearance,
   WS_METHODS.serverUpdateSettings,
   WS_METHODS.serverUpsertKeybinding,
   WS_METHODS.serverRemoveKeybinding,
@@ -2267,6 +2277,7 @@ export const layerServerConfigWsRpc = (options: {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       const config = yield* ServerConfig.ServerConfig;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
+      const environmentSync = yield* EnvironmentSyncService.EnvironmentSyncService;
       const hostEnvironment = yield* HostProcess.Environment;
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
@@ -2458,6 +2469,21 @@ export const layerServerConfigWsRpc = (options: {
           Effect.map(serverSettings.getSettings, (settings) =>
             ServerSettings.redactServerSettingsForClient(settings, settingsClient),
           ),
+        [WS_METHODS.environmentSyncGetStatus]: (_input) => environmentSync.getStatus,
+        [WS_METHODS.environmentSyncSetRole]: (input) =>
+          environmentSync.setRole({
+            role: input.role,
+            ...(input.syncGroupId === undefined ? {} : { syncGroupId: input.syncGroupId }),
+            ...(input.primaryEnvironmentId === undefined
+              ? {}
+              : { primaryEnvironmentId: input.primaryEnvironmentId }),
+          }),
+        [WS_METHODS.environmentSyncGetManifest]: (_input) => environmentSync.buildManifest,
+        [WS_METHODS.environmentSyncApplyManifest]: (input) =>
+          environmentSync.applyManifest(input.manifest),
+        [WS_METHODS.environmentSyncSetAutoSync]: (input) =>
+          environmentSync.setAutoSync(input.enabled),
+        [WS_METHODS.environmentSyncSetAppearance]: (input) => environmentSync.setAppearance(input),
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({
@@ -3388,6 +3414,7 @@ const layerWsRpc = (
         const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
         const homeWidgets = yield* HomeWidgets.HomeWidgetService;
+        const persistentMode = yield* PersistentModeService.PersistentModeService;
         const workflows = yield* Workflows.Workflows;
         const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
         // The service's messages are built from its own attributes, so they are safe to send.
@@ -3982,6 +4009,13 @@ const layerWsRpc = (
               Effect.andThen(scheduledTasks.setEnabled(input)),
             ),
           [WS_METHODS.homeWidgetsSubscribe]: (_input) => homeWidgets.subscribeList(),
+          [WS_METHODS.persistentModeGet]: (input) => persistentMode.get(input.threadId),
+          [WS_METHODS.persistentModeListActive]: (_input) =>
+            persistentMode.listActive().pipe(Effect.map((sessions) => ({ sessions }))),
+          [WS_METHODS.persistentModeConfigure]: (input) => persistentMode.configure(input),
+          [WS_METHODS.persistentModeUpdateLimit]: (input) => persistentMode.updateLimit(input),
+          [WS_METHODS.persistentModeControl]: (input) => persistentMode.control(input),
+          [WS_METHODS.persistentModeSubscribe]: (input) => persistentMode.subscribe(input.threadId),
           [WS_METHODS.homeWidgetsApplyEdits]: (input) =>
             Effect.annotateCurrentSpan({ "home_widget.id": input.id }).pipe(
               Effect.andThen(homeWidgets.applyEdits(input)),
@@ -4381,7 +4415,35 @@ const layerWsRpc = (
           [WS_METHODS.serverGetHostResources]: (_input) => hostResources.read,
           [WS_METHODS.serverGetProcessResourceHistory]: (input) =>
             processResourceMonitor.readHistory(input),
-          [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
+          [WS_METHODS.serverGetUsageSummary]: Effect.fn("ws.serverGetUsageSummary")(
+            function* (input) {
+              const summary = yield* usage.readSummary(input);
+              const durableInference = yield* readDurableInferenceAccounting({
+                timeZone: input.timeZone,
+                ...(input.modeFilter !== undefined ? { modeFilter: input.modeFilter } : {}),
+              }).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("failed to read durable inference accounting", { cause }).pipe(
+                    Effect.as(undefined),
+                  ),
+                ),
+              );
+              const persistentMode = yield* readPersistentModeDashboardStats({
+                timeZone: input.timeZone,
+              }).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("failed to read persistent mode usage stats", { cause }).pipe(
+                    Effect.as(undefined),
+                  ),
+                ),
+              );
+              return {
+                ...summary,
+                ...(durableInference ? { durableInference } : {}),
+                ...(persistentMode ? { persistentMode } : {}),
+              };
+            },
+          ),
           [WS_METHODS.serverRefreshUsageRates]: (_input) => usage.refreshRates,
           [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
           [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),

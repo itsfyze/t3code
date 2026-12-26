@@ -21,7 +21,7 @@ export function UsageStack({
 }: {
   entries: readonly (SidebarAccount & { connected: boolean })[];
   now: number;
-  onNavigate: () => void;
+  onNavigate: (account: string) => void;
 }) {
   const gt = useGT();
   const prefix = useId();
@@ -39,13 +39,20 @@ export function UsageStack({
       weekly: windowReading(weekly, now),
       sessionLabel,
       weeklyLabel,
+      codexReadings:
+        account.driver === "codex"
+          ? account.limits.windows.map((window) => ({
+              id: window.id,
+              reading: windowReading(window, now),
+            }))
+          : undefined,
       stale: isStaleUsage(account.limits.checkedAt, connected, now),
     }),
   );
   const active = rows.find((row) => row.account.key === open);
-  const navigate = () => {
+  const navigate = (account: string) => {
     setOpen(null);
-    onNavigate();
+    onNavigate(account);
   };
   return (
     <Popover
@@ -69,9 +76,9 @@ export function UsageStack({
         role="group"
         aria-label={gt`Usage`}
       >
-        {rows.map(({ id, provider, ...props }, index) => {
+        {rows.map(({ id, provider, ...props }) => {
           const { account, stale } = props;
-          const label = gt`${{ provider }} usage, account ${{ number: index + 1 }}`;
+          const label = account.displayName ?? provider;
           return (
             <PopoverTrigger
               key={account.key}
@@ -96,7 +103,7 @@ export function UsageStack({
                 }
               }}
               onClick={(event) => {
-                if (event.detail === 0 || !touch.current) navigate();
+                if (event.detail === 0 || !touch.current) navigate(account.key);
               }}
             >
               <ProviderUsageRing {...props} />
@@ -109,7 +116,7 @@ export function UsageStack({
           key={active.account.key}
           {...active}
           now={now}
-          onNavigate={showAction ? navigate : undefined}
+          onNavigate={showAction ? () => navigate(active.account.key) : undefined}
         />
       )}
     </Popover>
@@ -127,9 +134,23 @@ function ConnectedUsageStack() {
     <UsageStack
       entries={entries}
       now={now}
-      onNavigate={() => {
+      onNavigate={(account) => {
         if (isMobile) setOpenMobile(false);
-        void navigate({ to: "/usage" });
+        void navigate({
+          to: "/usage",
+          search: {
+            ...(entries.some(
+              (entry) =>
+                entry.account.key === account &&
+                entry.account.driver === "codex" &&
+                entry.account.redeem &&
+                "instanceId" in entry.account.redeem.input,
+            )
+              ? { account }
+              : {}),
+            limits: true,
+          },
+        });
       }}
     />
   );

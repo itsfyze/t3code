@@ -69,6 +69,7 @@ export function ReadOnlyThreadTimeline(props: {
     attempts: projection.attempts,
     nodes: projection.nodes,
     plans: projection.plans,
+    providerTurns: projection.providerTurns,
   });
   const activityRun = deriveThreadActivityRun(projection);
   const runtime = deriveThreadStructureRuntime(projection);

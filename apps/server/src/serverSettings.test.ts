@@ -817,6 +817,27 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
+  it.effect("rejects new secondary managed Codex instances on both write paths", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const instanceId = ProviderInstanceId.make("new-managed-codex");
+      const instance = {
+        driver: ProviderDriverKind.make("codex"),
+        enabled: true,
+        config: { setupMode: "managed" },
+      };
+      const mutation = yield* Effect.result(
+        service.updateProviderInstance({ operation: "create", instanceId, instance }),
+      );
+      const patch = yield* Effect.result(
+        service.updateSettings({ providerInstances: { [instanceId]: instance } }),
+      );
+      assert.equal(mutation._tag, "Failure");
+      assert.equal(patch._tag, "Failure");
+      assert.isUndefined((yield* service.getSettings).providerInstances[instanceId]);
+    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+  );
+
   it.effect("isolates Groq keys across rename, reauthentication and profile removal", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

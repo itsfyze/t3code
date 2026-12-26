@@ -39,7 +39,10 @@ import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { BUILT_IN_USAGE_DRIVERS, type BuiltInUsageReadersEnv } from "../provider/builtInDrivers.ts";
-import { accountConfigurationProblem } from "../provider/Drivers/ProviderAccounts.ts";
+import {
+  isAccountHome,
+  accountConfigurationProblem,
+} from "../provider/Drivers/ProviderAccounts.ts";
 import type { ProviderDriver } from "@t3tools/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -64,6 +67,7 @@ import {
   parseRateTable,
   type RateTable,
   sameRateTable,
+  setCurrentUsagePricingRates,
 } from "./usagePricing.ts";
 import { piLaunchSessionDir } from "@t3tools/provider-pi/server/usage";
 import {
@@ -134,6 +138,7 @@ interface TranscriptSource {
   readonly dir: string;
   readonly volumeId: string;
   readonly transcriptDirs: readonly string[];
+  readonly accountInstanceId?: ProviderInstanceId;
   readonly physicalSourceId?: string;
   readonly fileName?: string;
 }
@@ -601,6 +606,7 @@ export const make = Effect.gen(function* () {
         persistedRatesVersion = ratesVersion;
         ratesFetchedAtMs = saved.fetchedAtMs;
         ratesStatus = "cached";
+        setCurrentUsagePricingRates(rates, undefined, String(ratesVersion));
       }),
       Effect.ignoreCause,
     ),
@@ -625,6 +631,7 @@ export const make = Effect.gen(function* () {
     ratesFetchedAtMs = now;
     ratesLastFailedAtMs = null;
     ratesStatus = "fresh";
+    setCurrentUsagePricingRates(rates, undefined, String(ratesVersion));
 
     const savedRatesVersion = ratesVersion;
     yield* encodeRatesCache({ fetchedAtMs: now, document: fetched.document }).pipe(
@@ -826,7 +833,18 @@ export const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const directories = yield* Effect.forEach(
           yield* usageInstances(driver, settings),
-          (instance) => reader.directories(instance, { awaitRefresh }),
+          (instance) =>
+            reader.directories(instance, { awaitRefresh }).pipe(
+              Effect.map((dirs) =>
+                dirs.map((dir) => ({
+                  ...dir,
+                  accountInstanceId:
+                    reader.provider === "codex" && isAccountHome(path.dirname(dir.dir))
+                      ? instance.instanceId
+                      : undefined,
+                })),
+              ),
+            ),
         );
         return {
           provider: reader.provider,
@@ -855,13 +873,20 @@ export const make = Effect.gen(function* () {
               expandHomePath(environment.GROK_HOME?.trim() || path.join(home, ".grok"), home),
               "sessions",
             ),
+            accountInstanceId: undefined,
             fileName: "updates.jsonl",
           };
         }),
     );
     sources.push({ provider: "grok", format: grokUsageFormat, directories: grokDirectories });
     for (const { provider, format, directories } of sources) {
-      for (const { dir: directory, transcriptDirs, fileName, refreshing } of directories) {
+      for (const {
+        dir: directory,
+        transcriptDirs,
+        fileName,
+        refreshing,
+        accountInstanceId,
+      } of directories) {
         if (refreshing) {
           const key = `${provider}\0${directory}`;
           if (seen.has(key)) continue;
@@ -956,6 +981,10 @@ export const make = Effect.gen(function* () {
           dir,
           volumeId,
           transcriptDirs: uniqueRoots,
+          ...(accountInstanceId !== undefined &&
+          path.basename(path.dirname(dir)) === accountInstanceId
+            ? { accountInstanceId }
+            : {}),
           ...(sourceId === undefined ? {} : { physicalSourceId: sourceId }),
           ...(fileName === undefined ? {} : { fileName }),
         });
@@ -1556,6 +1585,7 @@ export const make = Effect.gen(function* () {
   }
 
   interface ScannedDir {
+    readonly accountInstanceId?: ProviderInstanceId;
     readonly provider: UsageProviderKind;
     readonly dir: string;
     readonly volumeId: string;
@@ -1575,12 +1605,22 @@ export const make = Effect.gen(function* () {
     windowStartMs: number,
     fromMemory: boolean,
   ) {
-    const { provider, format, dir, volumeId, transcriptDirs, physicalSourceId, fileName } = source;
+    const {
+      provider,
+      format,
+      dir,
+      volumeId,
+      transcriptDirs,
+      physicalSourceId,
+      fileName,
+      accountInstanceId,
+    } = source;
     const identity = {
       provider,
       dir,
       volumeId,
       transcriptDirs,
+      ...(accountInstanceId === undefined ? {} : { accountInstanceId }),
       ...(physicalSourceId === undefined ? {} : { physicalSourceId }),
     };
     const rootPresence = yield* Effect.forEach(
@@ -2366,6 +2406,7 @@ export const make = Effect.gen(function* () {
         dir,
         volumeId,
         physicalSourceId,
+        accountInstanceId,
         files,
         status,
         message,
@@ -2473,6 +2514,7 @@ export const make = Effect.gen(function* () {
           hostId: sourceHostId ?? hostId,
           provider,
           resolvedHomePath: dir,
+          ...(accountInstanceId === undefined ? {} : { accountInstanceId }),
           volumeId,
           ...(physicalSourceId === undefined ? {} : { physicalSourceId }),
         },

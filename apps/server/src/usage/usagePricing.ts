@@ -631,3 +631,103 @@ export function cacheSavingsUsd(
     0
   );
 }
+
+export interface TurnCostEstimate {
+  readonly costUsd: number | null;
+  readonly source: "priced" | "unpriced";
+  readonly model: string | null;
+}
+
+let currentRateTable: RateTable = new Map();
+let currentRateOverrides: RateTable | undefined;
+let currentPricingVersion: string | undefined;
+
+export function setCurrentUsagePricingRates(
+  table: RateTable,
+  overrides?: RateTable,
+  pricingVersion?: string,
+): void {
+  currentRateTable = table;
+  currentRateOverrides = overrides;
+  currentPricingVersion = pricingVersion;
+}
+
+export function getCurrentUsagePricingRates(): {
+  readonly table: RateTable;
+  readonly overrides: RateTable | undefined;
+  readonly pricingVersion: string | undefined;
+} {
+  return {
+    table: currentRateTable,
+    overrides: currentRateOverrides,
+    pricingVersion: currentPricingVersion,
+  };
+}
+
+export function estimateTurnCostFromCurrentRates(input: {
+  readonly model: string | null | undefined;
+  readonly inputTokens: number | null | undefined;
+  readonly cachedInputTokens?: number | null | undefined;
+  readonly cacheCreationTokens?: number | null | undefined;
+  readonly outputTokens: number | null | undefined;
+}): TurnCostEstimate & { readonly pricingVersion?: string } {
+  const { table, overrides, pricingVersion } = getCurrentUsagePricingRates();
+  if (table.size === 0) {
+    return {
+      costUsd: null,
+      source: "unpriced",
+      model: typeof input.model === "string" ? input.model.trim() || null : null,
+      ...(pricingVersion ? { pricingVersion } : {}),
+    };
+  }
+  const estimate = estimateTurnTokenCostUsd({
+    table,
+    ...(overrides ? { overrides } : {}),
+    ...input,
+  });
+  return { ...estimate, ...(pricingVersion ? { pricingVersion } : {}) };
+}
+
+/**
+ * Estimate API-equivalent cost from turn token counts using the existing rate table.
+ * Reasoning tokens are treated as included in outputTokens (no double-count).
+ * Missing model/pricing returns null cost (unavailable), never zero-as-known.
+ */
+export function estimateTurnTokenCostUsd(input: {
+  readonly table: RateTable;
+  readonly overrides?: RateTable;
+  readonly model: string | null | undefined;
+  readonly inputTokens: number | null | undefined;
+  readonly cachedInputTokens?: number | null | undefined;
+  readonly cacheCreationTokens?: number | null | undefined;
+  readonly outputTokens: number | null | undefined;
+}): TurnCostEstimate {
+  const model = typeof input.model === "string" ? input.model.trim() : "";
+  if (!model) return { costUsd: null, source: "unpriced", model: null };
+  const priced = priceUsageWithCacheSavings(
+    input.table,
+    {
+      model,
+      rateModel: model,
+      totals: {
+        uncachedInputTokens: Math.max(
+          0,
+          (input.inputTokens ?? 0) -
+            (input.cachedInputTokens ?? 0) -
+            (input.cacheCreationTokens ?? 0),
+        ),
+        cachedInputTokens: Math.max(0, input.cachedInputTokens ?? 0),
+        cacheCreationTokens: Math.max(0, input.cacheCreationTokens ?? 0),
+        outputTokens: Math.max(0, input.outputTokens ?? 0),
+        reasoningTokens: 0,
+      },
+      cacheCreation1hTokens: 0,
+      speed: "standard",
+      modelCalls: 1,
+      reportedCostUsd: null,
+    },
+    input.overrides,
+  );
+  if (priced.costSource === "unpriced") return { costUsd: null, source: "unpriced", model };
+  return { costUsd: priced.costUsd, source: "priced", model };
+}

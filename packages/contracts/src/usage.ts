@@ -84,6 +84,7 @@ export const UsageSourceFingerprint = Schema.Struct({
   hostId: TrimmedNonEmptyString,
   provider: UsageProviderKind,
   resolvedHomePath: NonBlankString,
+  accountInstanceId: Schema.optionalKey(ProviderInstanceId),
   /** Transcript directory device:inode distinguishes machines sharing a hostname and home path. */
   volumeId: Schema.String,
   /**
@@ -141,6 +142,9 @@ export const UsageModelFilter = Schema.Struct({
 });
 export type UsageModelFilter = typeof UsageModelFilter.Type;
 
+export const UsageExecutionMode = Schema.Literals(["normal", "persistent", "native-goal", "unknown"]);
+export type UsageExecutionMode = typeof UsageExecutionMode.Type;
+
 export const UsageSummaryInput = Schema.Struct({
   sinceDay: UsageDay,
   untilDay: UsageDay,
@@ -155,6 +159,8 @@ export const UsageSummaryInput = Schema.Struct({
   /** Reuse a completed scan covering this window when it finished within this many milliseconds. */
   maxStaleMs: Schema.optional(NonNegativeInt),
   modelFilter: Schema.optional(UsageModelFilter),
+  /** Optional durable-accounting mode filter (Normal / Native Goal / Persistent). */
+  modeFilter: Schema.optional(UsageExecutionMode),
   /** Revision from a previous summary; when matched, the server omits `buckets` and sets `notModified`. */
   ifRevision: Schema.optional(TrimmedNonEmptyString),
 });
@@ -169,6 +175,104 @@ export const UsageAccessRequest = Schema.Struct({
   paths: Schema.Array(TrimmedNonEmptyString),
 });
 export type UsageAccessRequest = typeof UsageAccessRequest.Type;
+
+export const DurableUsageCostSource = Schema.Literals([
+  "priced",
+  "provider_reported",
+  "unpriced",
+  "unknown",
+]);
+export type DurableUsageCostSource = typeof DurableUsageCostSource.Type;
+
+export const DurableUsageTotals = Schema.Struct({
+  inputTokens: NonNegativeInt,
+  outputTokens: NonNegativeInt,
+  totalTokens: NonNegativeInt,
+  estimatedCostUsd: Schema.Number,
+  actualReportedCostUsd: Schema.Number,
+  recordCount: NonNegativeInt,
+  hasEstimatedCost: Schema.Boolean,
+  hasActualReportedCost: Schema.Boolean,
+  hasUnknownPricing: Schema.Boolean,
+  incompleteRecords: NonNegativeInt,
+});
+export type DurableUsageTotals = typeof DurableUsageTotals.Type;
+
+export const DurableUsageBreakdown = Schema.Struct({
+  key: TrimmedNonEmptyString,
+  ...DurableUsageTotals.fields,
+});
+export type DurableUsageBreakdown = typeof DurableUsageBreakdown.Type;
+
+export const DurableUsageWindow = Schema.Struct({
+  totals: DurableUsageTotals,
+  byProvider: ForwardCompatibleArray(DurableUsageBreakdown),
+  byModel: ForwardCompatibleArray(DurableUsageBreakdown),
+  byAccount: ForwardCompatibleArray(DurableUsageBreakdown),
+  byEnvironment: ForwardCompatibleArray(DurableUsageBreakdown),
+  byConversation: ForwardCompatibleArray(DurableUsageBreakdown),
+  persistentMode: Schema.Struct({
+    persistent: DurableUsageTotals,
+    normal: DurableUsageTotals,
+    nativeGoal: Schema.optional(DurableUsageTotals),
+    unknown: DurableUsageTotals,
+  }),
+});
+export type DurableUsageWindow = typeof DurableUsageWindow.Type;
+
+export const DurableInferenceAccounting = Schema.Struct({
+  source: Schema.Literal("projection_provider_turns"),
+  windows: Schema.Struct({
+    today: DurableUsageWindow,
+    last7Days: DurableUsageWindow,
+    last30Days: DurableUsageWindow,
+    allTime: DurableUsageWindow,
+  }),
+  dataCompleteness: Schema.Struct({
+    totalRecords: NonNegativeInt,
+    recordsWithEstimatedCost: NonNegativeInt,
+    recordsWithActualReportedCost: NonNegativeInt,
+    recordsWithUnknownCost: NonNegativeInt,
+    recordsWithIncompleteUsage: NonNegativeInt,
+    pricingSnapshotRecords: NonNegativeInt,
+  }),
+});
+export type DurableInferenceAccounting = typeof DurableInferenceAccounting.Type;
+
+export const PersistentModeStatsWindow = Schema.Struct({
+  activeMs: NonNegativeInt,
+  sessionCount: NonNegativeInt,
+  completedCount: NonNegativeInt,
+  cancelledCount: NonNegativeInt,
+  failedCount: NonNegativeInt,
+  blockedCount: NonNegativeInt,
+  interruptedCount: NonNegativeInt,
+  continuationCount: NonNegativeInt,
+  retryCount: NonNegativeInt,
+  recoveryCount: NonNegativeInt,
+  averageSessionMs: Schema.NullOr(NonNegativeInt),
+  longestSessionMs: Schema.NullOr(NonNegativeInt),
+});
+export type PersistentModeStatsWindow = typeof PersistentModeStatsWindow.Type;
+
+export const PersistentModeDashboardStats = Schema.Struct({
+  source: Schema.Literal("persistent_mode_session_stats"),
+  windows: Schema.Struct({
+    today: PersistentModeStatsWindow,
+    last7Days: PersistentModeStatsWindow,
+    last30Days: PersistentModeStatsWindow,
+    allTime: PersistentModeStatsWindow,
+  }),
+  totals: Schema.Struct({
+    activeMs: NonNegativeInt,
+    sessionCount: NonNegativeInt,
+    continuationCount: NonNegativeInt,
+    retryCount: NonNegativeInt,
+    recoveryCount: NonNegativeInt,
+    unavailableTokenCostAttribution: Schema.Boolean,
+  }),
+});
+export type PersistentModeDashboardStats = typeof PersistentModeDashboardStats.Type;
 
 export const UsageSummary = Schema.Struct({
   contractVersion: Schema.Number,
@@ -188,6 +292,10 @@ export const UsageSummary = Schema.Struct({
   revision: Schema.optional(TrimmedNonEmptyString),
   /** True when `ifRevision` matched `revision`; `buckets` is empty and the caller reuses cached buckets. */
   notModified: Schema.optional(Schema.Literal(true)),
+  /** Durable inference accounting from provider-turn storage; absent on older servers. */
+  durableInference: Schema.optional(DurableInferenceAccounting),
+  /** Durable persistent-mode session statistics; absent on older servers. */
+  persistentMode: Schema.optional(PersistentModeDashboardStats),
 });
 export type UsageSummary = typeof UsageSummary.Type;
 

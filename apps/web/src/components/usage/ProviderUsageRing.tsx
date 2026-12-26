@@ -54,7 +54,7 @@ export function UsageLogo({ account }: { account: RingAccount }) {
       displayName={account.displayName ?? account.driver}
       accentColor={account.accentColor}
       acpRegistryIconUrl={account.iconUrl}
-      showBadge={false}
+      showBadge={account.driver === "codex" && Boolean(account.displayName)}
       className="size-[18px]"
       iconClassName="size-[18px]"
     />
@@ -67,12 +67,14 @@ export function ProviderUsageRing({
   weekly,
   color,
   stale,
+  codexReadings,
 }: {
   account: RingAccount;
   session: WindowReading;
   weekly: WindowReading;
   color: string;
   stale: boolean;
+  codexReadings?: readonly { id: string; reading: WindowReading }[] | undefined;
 }) {
   return (
     <span aria-hidden className="relative grid size-[44px] place-items-center">
@@ -83,8 +85,18 @@ export function ProviderUsageRing({
         className="absolute inset-0"
         style={{ color, opacity: stale ? 0.55 : 1 }}
       >
-        <Ring radius={20} reading={session} />
-        <Ring radius={15} reading={weekly} />
+        {codexReadings ? (
+          codexReadings
+            .slice(0, 3)
+            .map(({ id, reading }, index) => (
+              <Ring key={id} radius={20 - index * 5} reading={reading} />
+            ))
+        ) : (
+          <>
+            <Ring radius={20} reading={session} />
+            <Ring radius={15} reading={weekly} />
+          </>
+        )}
       </svg>
       <UsageLogo account={account} />
       {stale && (

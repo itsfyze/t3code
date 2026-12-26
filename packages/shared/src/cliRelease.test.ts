@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cliArchiveTarCommand, newestCliReleaseVersion, parseChecksums } from "./cliRelease.ts";
+import {
+  cliArchiveTarCommand,
+  cliReleaseAssetUrl,
+  cliReleaseRepository,
+  newestCliReleaseVersion,
+  parseChecksums,
+} from "./cliRelease.ts";
 
 describe("cliRelease", () => {
+  it("defaults release checks and assets to the fork while allowing an explicit override", () => {
+    expect(cliReleaseRepository({})).toBe("itsfyze/t3code");
+    expect(cliReleaseRepository({ T3CODE_RELEASE_REPOSITORY: "owner/repo" })).toBe("owner/repo");
+    expect(cliReleaseAssetUrl("1.2.3", "t3.zip", undefined, {})).toContain(
+      "github.com/itsfyze/t3code/releases/download/v1.2.3/t3.zip",
+    );
+  });
+
   it("parses sha256sum output including binary-mode markers", () => {
     const checksums = parseChecksums(
       [

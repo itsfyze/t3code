@@ -39,7 +39,14 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import {
+  PaceIcon,
+  ResetCredits,
+  ResetCreditDialog,
+  barColor,
+  usePaceMark,
+  useResetCredit,
+} from "./UsageLimits";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -84,7 +91,7 @@ function AccountAvatar({
   readonly account: LimitAccount;
   readonly className?: string;
 }) {
-  if (account.redeem) {
+  if (account.displayName || account.redeem || !account.email) {
     return (
       <ProviderInstanceIcon
         driverKind={account.driver}
@@ -95,13 +102,13 @@ function AccountAvatar({
         }
         accentColor={account.accentColor}
         showBadge={Boolean(account.displayName)}
-        indicatorBackground="var(--popover)"
+        indicatorBackground="var(--background)"
         className={cn("size-5", className)}
         iconClassName="size-4 text-foreground/80"
       />
     );
   }
-  return account.email ? <AccountChip email={account.email} /> : null;
+  return <AccountChip email={account.email} />;
 }
 
 function AccountName({
@@ -812,16 +819,27 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const accounts = collectLimitAccounts(presentations);
+  const codexAccounts = accounts.filter((account) => account.driver === "codex");
+  const pools = collectLimitPools(
+    accounts.filter((account) => account.driver !== "codex"),
+    now,
+  );
+  const codexAccountSections = codexAccounts.map((account) => ({
+    account,
+    pools: collectLimitPools([account], now),
+  }));
+  const allPools = [...codexAccountSections.flatMap((section) => section.pools), ...pools];
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   const unplacedLinks = externalLinks.filter(
-    (link) => !pools.some((pool) => pool.driver === link.driver),
+    (link) => !allPools.some((pool) => pool.driver === link.driver),
   );
   return (
     <div className="flex flex-col gap-8">
-      {pools.length === 0 &&
+      {codexAccounts.length === 0 &&
+      pools.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 ? (
@@ -830,6 +848,55 @@ export function UsageLimitsPooled({
         </p>
       ) : null}
       <SegmentPopoverContext value={segmentPopover}>
+        {codexAccountSections.map(({ account, pools: accountPools }) => (
+          <section key={account.key} id={account.key} className="flex flex-col gap-3">
+            <div className="flex items-center gap-1">
+              <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <AccountAvatar account={account} />
+                <AccountName account={account} />
+              </h2>
+              {externalLinks
+                .filter((link) => link.driver === account.driver)
+                .filter((_, index) => (accountPools.length > 0 ? index === 0 : true))
+                .map((link) => (
+                  <ExternalUsageInfo key={`${account.key}:${link.url}`} link={link} />
+                ))}
+            </div>
+            {accountPools.flatMap((pool) => {
+              const color = barColor(pool.driver);
+              const windows = displayLimitWindows(pool);
+              return windows.map((window) => {
+                const details =
+                  pool.driver === "cursor"
+                    ? cursorUsageWindowDetails(window.id, pool, m)
+                    : undefined;
+                return (
+                  <PoolWindowCard
+                    key={`${account.key}:${window.kind}:${window.id}`}
+                    pool={window}
+                    color={color}
+                    now={now}
+                    label={details?.label}
+                    description={details?.description}
+                  />
+                );
+              });
+            })}
+            {account.limits.windows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                <T>No usage windows reported for this account.</T>
+              </p>
+            ) : null}
+            {account.redeem && account.limits.resetCredits ? (
+              <ResetCredits
+                environmentId={account.redeem.environmentId}
+                input={account.redeem.input}
+                credits={account.limits.resetCredits}
+                now={now}
+              />
+            ) : null}
+          </section>
+        ))}
         {pools.map((pool) => (
           <Fragment key={pool.driver}>
             <PoolSection
@@ -847,7 +914,7 @@ export function UsageLimitsPooled({
               handle={segmentPopover}
               actions={segmentPopoverActions}
               payload={payload}
-              pools={pools}
+              pools={allPools}
               now={now}
             />
           ) : null

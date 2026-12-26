@@ -129,6 +129,7 @@ const LOGIN_SHELL_ENV_NAMES = [
   "DO_NOT_TRACK",
   "T3CODE_FEATURE_FLAGS",
   "T3CODE_RELEASE_BASE_URL",
+  "T3CODE_RELEASE_REPOSITORY",
   "__MISE_DIFF",
   "JAVA_HOME",
   "PNPM_HOME",
@@ -142,6 +143,7 @@ const WINDOWS_PROFILE_ENV_NAMES = [
   "FNM_MULTISHELL_PATH",
   "T3CODE_TELEMETRY_ENABLED",
   "DO_NOT_TRACK",
+  "T3CODE_RELEASE_REPOSITORY",
 ] as const;
 const LOCALE_ENV_NAMES = ["LANG", "LC_ALL", "LC_CTYPE"] as const;
 const ANDROID_SDK_ENV_NAMES = ["ANDROID_HOME", "ANDROID_SDK_ROOT"] as const;
@@ -504,7 +506,11 @@ const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWin
     if (!config.env.FNM_MULTISHELL_PATH && profile.FNM_MULTISHELL_PATH) {
       config.env.FNM_MULTISHELL_PATH = profile.FNM_MULTISHELL_PATH;
     }
-    for (const name of ["T3CODE_TELEMETRY_ENABLED", "DO_NOT_TRACK"] as const) {
+    for (const name of [
+      "T3CODE_TELEMETRY_ENABLED",
+      "DO_NOT_TRACK",
+      "T3CODE_RELEASE_REPOSITORY",
+    ] as const) {
       if (!config.env[name] && profile[name]) {
         config.env[name] = profile[name];
       }
@@ -614,6 +620,7 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       "DO_NOT_TRACK",
       "T3CODE_FEATURE_FLAGS",
       "T3CODE_RELEASE_BASE_URL",
+      "T3CODE_RELEASE_REPOSITORY",
     ] as const) {
       if (!config.env[name] && shellEnvironment[name]) {
         config.env[name] = shellEnvironment[name];

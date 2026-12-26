@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
@@ -24,6 +24,9 @@ import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { serverEnvironment } from "../../state/server";
+import { useSettingsScope } from "./SettingsScopeContext";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ThemeLibrary } from "./ThemeSettings";
@@ -155,6 +158,42 @@ export function AppearanceSettingsPanel() {
     "--settings-slider-fill-offset": `${0.5 - panelAnimationDurationRatio}rem`,
   } as CSSProperties;
 
+  const DEFAULT_PERSISTENT_ACCENT = "#A78BFA";
+  const settingsScope = useSettingsScope();
+  const setPersistentAccentOnServer = useAtomCommand(
+    serverEnvironment.environmentSyncSetAppearance,
+    {
+      reportFailure: false,
+    },
+  );
+  const [persistentAccent, setPersistentAccent] = useState<string>(() => {
+    try {
+      return (
+        localStorage.getItem("t3code.persistentMode.accentColor.v1") || DEFAULT_PERSISTENT_ACCENT
+      );
+    } catch {
+      return DEFAULT_PERSISTENT_ACCENT;
+    }
+  });
+  const applyPersistentAccent = (color: string) => {
+    const next = /^#[0-9a-fA-F]{6}$/.test(color) ? color.toUpperCase() : DEFAULT_PERSISTENT_ACCENT;
+    setPersistentAccent(next);
+    try {
+      localStorage.setItem("t3code.persistentMode.accentColor.v1", next);
+    } catch {}
+    document.documentElement.style.setProperty("--persistent-accent", next);
+    const target = settingsScope.target;
+    if (target?.environmentId) {
+      void setPersistentAccentOnServer({
+        environmentId: target.environmentId,
+        input: { persistentModeAccentColor: next },
+      });
+    }
+  };
+  useEffect(() => {
+    document.documentElement.style.setProperty("--persistent-accent", persistentAccent);
+  }, [persistentAccent]);
+
   return (
     <SettingsPageContainer>
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
@@ -173,6 +212,45 @@ export function AppearanceSettingsPanel() {
             onImportOpenChange={setIsImportThemeOpen}
           />
         </div>
+      </SettingsSection>
+
+      <SettingsSection id="appearance-persistent-mode" title={gt`Persistent mode`}>
+        <SettingsRow
+          id="setting-persistent-mode-accent"
+          title={gt`Persistent mode accent`}
+          description={gt`Color used for the active Persistent Mode infinity indicator.`}
+          resetAction={
+            persistentAccent !== DEFAULT_PERSISTENT_ACCENT ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset persistent mode accent to default`}
+                onClick={() => applyPersistentAccent(DEFAULT_PERSISTENT_ACCENT)}
+              />
+            ) : null
+          }
+          control={
+            <div className="flex items-center gap-2">
+              <input
+                aria-label={gt`Persistent mode accent color`}
+                type="color"
+                value={persistentAccent}
+                onChange={(e) => applyPersistentAccent(e.currentTarget.value)}
+                className="h-8 w-10 cursor-pointer rounded border border-border bg-transparent p-0.5"
+              />
+              <input
+                aria-label={gt`Persistent mode accent hex`}
+                type="text"
+                value={persistentAccent}
+                onChange={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  if (/^#[0-9a-fA-F]{0,6}$/.test(v)) setPersistentAccent(v.toUpperCase());
+                }}
+                onBlur={() => applyPersistentAccent(persistentAccent)}
+                className="h-8 w-24 rounded-md border border-border bg-background px-2 font-mono text-xs text-foreground"
+                maxLength={7}
+              />
+            </div>
+          }
+        />
       </SettingsSection>
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>

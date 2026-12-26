@@ -1,3 +1,4 @@
+import { windowReading } from "../../hooks/sidebarUsage";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { T, useGT, useMessages } from "gt-react";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
@@ -136,10 +137,21 @@ export function ProviderUsagePopover({
             <T>Last known usage. Data may be out of date.</T>
           </span>
         )}
-        {primaryLabel !== null && (
+        {account.driver === "codex"
+          ? account.limits.windows.map((window) => (
+              <UsageRow
+                key={window.id}
+                label={window.label ?? window.kind}
+                reading={windowReading(window, now)}
+                color={color}
+                now={now}
+              />
+            ))
+          : null}
+        {account.driver !== "codex" && primaryLabel !== null && (
           <UsageRow label={primaryLabel} reading={session} color={color} now={now} />
         )}
-        {secondaryLabel !== null && (
+        {account.driver !== "codex" && secondaryLabel !== null && (
           <UsageRow label={secondaryLabel} reading={weekly} color={color} now={now} />
         )}
         {onNavigate && (

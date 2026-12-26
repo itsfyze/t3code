@@ -33,6 +33,7 @@ import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
 } from "@t3tools/client-runtime/work-log/presentation";
+import { stripPersistenceStatusMarkersForDisplay } from "./lib/persistenceStatusDisplay";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
 import type {
@@ -615,6 +616,7 @@ export interface TimelineEntriesInput {
   readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
   readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
+  readonly providerTurns?: ReadonlyArray<import("@t3tools/contracts").OrchestrationV2ProviderTurn>;
   readonly resolve?: MessageResolver;
   readonly locale?: string;
 }
@@ -635,6 +637,11 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   );
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
   const planById = new Map((input.plans ?? []).map((plan) => [plan.id, plan] as const));
+  const turnTokenUsageByProviderTurnId = new Map(
+    (input.providerTurns ?? []).flatMap((turn) =>
+      turn.turnTokenUsage ? [[turn.id, turn.turnTokenUsage] as const] : [],
+    ),
+  );
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {
     if (item.nodeId === null || item.runId === null) return undefined;
@@ -661,6 +668,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         : [],
     ),
   );
+  const internalMessage = (id: string, text?: string) => {
+    if (id.startsWith("message:persistent-continue:")) return true;
+    if (typeof text !== "string") return false;
+    const t = text.trimStart();
+    return t.startsWith("<!-- persistence:origin=persistence");
+  };
+  const supersededRuns = new Set<RunId>();
+  const internalRuns = new Set<RunId>();
+  let precedingRun: RunId | null = null;
+  for (const { item } of input.visibleTurnItems) {
+    if (item.type !== "user_message" || item.runId === null) continue;
+    if (internalMessage(item.messageId, item.text)) {
+      internalRuns.add(item.runId);
+      if (precedingRun !== null && precedingRun !== item.runId) supersededRuns.add(precedingRun);
+    }
+    precedingRun = item.runId;
+  }
   for (const row of input.visibleTurnItems) {
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
@@ -700,10 +724,36 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
     if (item.type === "user_message" || item.type === "assistant_message") {
+      committedMessageIds.add(item.messageId);
+      if (item.type === "user_message" && internalMessage(item.messageId, item.text)) continue;
+      let text = item.text;
+      if (item.type === "assistant_message") {
+        const internal = item.runId !== null && internalRuns.has(item.runId);
+        if (item.runId !== null && supersededRuns.has(item.runId)) continue;
+        if (internal && (item.streaming || item.status === "running")) continue;
+        if (internal && /\[PERSISTENT_STATUS:\s*CONTINUE\]/i.test(text)) continue;
+        if (internal)
+          text = text
+            .replace(/\[PERSISTENT_PLAN\][\s\S]*?(?:\[\/PERSISTENT_PLAN\]|$)/gi, "")
+            .replace(/\[PERSISTENT_(?:VERIFICATION|STATUS):[^\]\n]*(?:\]|$)/gi, "")
+            .trim();
+        // Always strip internal persistence status markers from user-facing display
+        // (including streaming/split chunks). Raw server-side text remains unchanged.
+        const displayText = stripPersistenceStatusMarkersForDisplay(text);
+        if (!displayText && text) {
+          // Marker-only (or partial-marker-only during streaming) content: hide this frame.
+          continue;
+        }
+        text = displayText;
+      }
+      const messageTurnTokenUsage =
+        item.type === "assistant_message" && item.providerTurnId
+          ? turnTokenUsageByProviderTurnId.get(item.providerTurnId)
+          : undefined;
       const message: ChatMessage = {
         id: item.messageId,
         role: item.type === "user_message" ? "user" : "assistant",
-        text: item.text,
+        text,
         ...(item.type === "user_message" && item.context ? { context: item.context } : {}),
         ...((item.attachments?.length ?? 0) > 0
           ? {
@@ -730,6 +780,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
                 : {}),
             }
           : {}),
+        ...(messageTurnTokenUsage ? { turnTokenUsage: messageTurnTokenUsage } : {}),
         createdAt,
         updatedAt: DateTime.formatIso(item.updatedAt),
         ...(item.type === "user_message" ? { inputIntent: item.inputIntent } : {}),
@@ -861,7 +912,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     ...foldedAnswerRunIdByMessageId.keys(),
   ]);
   for (const message of input.anchoredMessages ?? []) {
-    if (retainedMessageIds.has(message.id)) continue;
+    if (internalMessage(message.id, message.text) || retainedMessageIds.has(message.id)) continue;
     retainedMessageIds.add(message.id);
     const entry: TimelineEntry = {
       id: message.id,
@@ -881,6 +932,15 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
 
   for (const message of input.optimisticMessages) {
     if (message.inputIntent !== "queued_turn" && !retainedMessageIds.has(message.id)) {
+      // Never render server-generated persistent continuation prompts, even if they
+      // transiently appear in optimistic state.
+      if (
+        message.id.startsWith("message:persistent-continue:") ||
+        (typeof message.text === "string" &&
+          message.text.trimStart().startsWith("<!-- persistence:origin=persistence"))
+      ) {
+        continue;
+      }
       retainedMessageIds.add(message.id);
       entries.push({
         id: message.id,

@@ -46,6 +46,7 @@ import * as Struct from "effect/Struct";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
+import { resolveThreadWorkspaceCwd } from "./workspaceCwd.ts";
 import {
   CLAUDE_PROVIDER,
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
@@ -3747,7 +3748,10 @@ export const layer: Layer.Layer<
                     .get(thread.projectId, { includeDeleted: true })
                     .pipe(Effect.map(Option.getOrUndefined))
                 : undefined;
-            const cwd = thread.worktreePath ?? project?.workspaceRoot;
+            const cwd = resolveThreadWorkspaceCwd({
+              worktreePath: thread.worktreePath,
+              projectWorkspaceRoot: project?.workspaceRoot,
+            });
             const shared = project ? yield* sharedCheckoutRoots(project, policyPaths) : undefined;
             // Settling a turn a restart cut off, or moving to a compacted session, changes what a
             // start reads, so it starts again; each can happen once.

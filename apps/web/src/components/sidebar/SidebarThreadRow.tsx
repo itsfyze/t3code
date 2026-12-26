@@ -6,6 +6,7 @@ import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
+import { aggregateTurnTokenUsage, formatUsdCost } from "~/lib/turnCost";
 import { projectIconTintClassName } from "../../projectIconColors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
@@ -51,6 +52,7 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CircleDollarSignIcon,
   CircleDotDashedIcon,
   ClockIcon,
   FolderGit2Icon,
@@ -144,7 +146,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadShell, useThreadProjection } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -318,6 +320,55 @@ export function SidebarProviderStack(props: {
   );
 }
 
+function SidebarThreadCostLine({
+  environmentId,
+  threadId,
+}: {
+  environmentId: SidebarThreadSummary["environmentId"];
+  threadId: SidebarThreadSummary["id"];
+}) {
+  const gt = useGT();
+  const thread = useThreadProjection({ environmentId, threadId });
+  const turns = thread?.projection.providerTurns ?? [];
+  const aggregate = aggregateTurnTokenUsage(turns.map((turn) => turn.turnTokenUsage));
+
+  if (!aggregate.hasUsage) return null;
+
+  const costLabel = aggregate.hasCost
+    ? `${formatUsdCost(aggregate.estimatedCostUsd)}${aggregate.hasUnknownCost ? ` ${gt`(partial)`}` : ""}`
+    : gt`Unknown`;
+
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-2">
+        <CircleDollarSignIcon className="size-3 shrink-0 stroke-muted-foreground" />
+        <div className="min-w-0 truncate text-foreground/75">
+          <span className="text-muted-foreground">{gt`Estimated API cost`}:</span> {costLabel}
+        </div>
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        <ClockIcon className="size-3 shrink-0 stroke-muted-foreground" />
+        <div className="min-w-0 truncate text-foreground/75">
+          <span className="text-muted-foreground">{gt`Tokens`}:</span>{" "}
+          {aggregate.totalTokens.toLocaleString()}{" "}
+          <span className="text-muted-foreground">
+            ({gt`in`} {aggregate.inputTokens.toLocaleString()} / {gt`out`}{" "}
+            {aggregate.outputTokens.toLocaleString()})
+          </span>
+        </div>
+      </div>
+      {aggregate.hasUnknownCost ? (
+        <div className="flex min-w-0 items-start gap-2 text-muted-foreground">
+          <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-current" />
+          <div className="min-w-0 flex-1 wrap-break-word">
+            {gt`Some usage or pricing data is missing; totals may be partial.`}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function SidebarThreadTooltip({
   thread,
   project,
@@ -450,6 +501,7 @@ function SidebarThreadTooltip({
             </div>
           </div>
         ) : null}
+        <SidebarThreadCostLine environmentId={thread.environmentId} threadId={thread.id} />
         {previousProviderNames.length > 0 ? (
           <div className="flex min-w-0 items-center gap-2">
             <ArrowRightLeftIcon className="size-3 shrink-0 stroke-muted-foreground" />

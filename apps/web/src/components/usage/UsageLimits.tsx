@@ -1,3 +1,4 @@
+import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
@@ -395,14 +396,17 @@ export function ResetCredits({
 
 /** Advance now only on explicit refresh to avoid page repaints from ticking. */
 export function UsageLimitsSection({
+  accountKey,
   selectedEnvironmentIds,
   hiddenProviders,
   now,
 }: {
+  readonly accountKey?: string | undefined;
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly now: number;
 }) {
+  const minute = Date.parse(useNowMinute() + ":00Z");
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const hiddenDrivers = new Set<ServerProvider["driver"]>(
     [...hiddenProviders].map((provider) => PROVIDER_PRESENTATION[provider].driverKind),
@@ -433,5 +437,17 @@ export function UsageLimitsSection({
       ];
     }),
   );
-  return <UsageLimitsPooled presentations={selected} now={now} />;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the selected account card into view when deep-linked from the sidebar
+  useLayoutEffect(() => {
+    if (!accountKey) return;
+    const element = document.getElementById(accountKey);
+    if (!element) return;
+    element.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [accountKey]);
+  return (
+    <UsageLimitsPooled
+      presentations={selected}
+      now={Number.isFinite(minute) ? Math.max(now, minute) : now}
+    />
+  );
 }

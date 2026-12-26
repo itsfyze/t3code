@@ -1987,6 +1987,38 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     updateSettings,
     mutateProviderInstance: updateSettings,
+    environmentSyncGetStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:environment-sync:get-status",
+      tag: WS_METHODS.environmentSyncGetStatus,
+    }),
+    environmentSyncSetRole: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:environment-sync:set-role",
+      tag: WS_METHODS.environmentSyncSetRole,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    environmentSyncGetManifest: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:environment-sync:get-manifest",
+      tag: WS_METHODS.environmentSyncGetManifest,
+    }),
+    environmentSyncApplyManifest: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:environment-sync:apply-manifest",
+      tag: WS_METHODS.environmentSyncApplyManifest,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    environmentSyncSetAutoSync: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:environment-sync:set-auto-sync",
+      tag: WS_METHODS.environmentSyncSetAutoSync,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    environmentSyncSetAppearance: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:environment-sync:set-appearance",
+      tag: WS_METHODS.environmentSyncSetAppearance,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
     prepareAcpRegistryAgent: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:acp-registry:prepare",
       tag: WS_METHODS.serverPrepareAcpRegistryAgent,

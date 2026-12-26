@@ -68,6 +68,11 @@ const TurnTokenUsageCommonFields = {
   otherUsage: Schema.optional(
     Schema.Struct({ inputTokens: NonNegativeInt, outputTokens: NonNegativeInt }),
   ),
+  // Optional API-equivalent cost estimate derived from token usage + pricing registry.
+  estimatedCostUsd: Schema.optional(Schema.Number),
+  costSource: Schema.optional(Schema.Literals(["priced", "provider_reported", "unpriced"])),
+  pricingModel: Schema.optional(Schema.String),
+  pricingVersion: Schema.optional(Schema.String),
 };
 export const TurnTokenUsage = Schema.Union([
   Schema.Struct({

@@ -132,6 +132,7 @@ interface PinnedRuntimeInstallInput {
   readonly arch: string;
   readonly httpClient: HttpClient.HttpClient;
   readonly releaseBaseUrl?: string | undefined;
+  readonly releaseRepository?: string | undefined;
   readonly githubToken?: string | undefined;
   /** Reuse a cached runtime only while the release source still lists it, as a policy mirror does. */
   readonly requirePublishedRelease?: boolean;
@@ -192,10 +193,15 @@ const decodeGithubReleaseIndex = Schema.decodeUnknownEffect(
 );
 
 const resolveGithubReleaseAssets = Effect.fn("cloud.pinned_runtime.resolve_github_release_assets")(
-  function* (httpClient: HttpClient.HttpClient, version: string, githubToken: string) {
+  function* (
+    httpClient: HttpClient.HttpClient,
+    version: string,
+    githubToken: string,
+    releaseRepository?: string,
+  ) {
     const tag = `v${version}`;
     for (let page = 1; page <= GITHUB_RELEASE_INDEX_MAX_PAGES; page += 1) {
-      const url = cliReleaseIndexPageUrl(page);
+      const url = cliReleaseIndexPageUrl(page, 100, process.env, releaseRepository);
       const request = HttpClientRequest.get(url).pipe(
         HttpClientRequest.setHeader("Accept", "application/vnd.github+json"),
         HttpClientRequest.setHeader("Authorization", `Bearer ${githubToken}`),
@@ -427,7 +433,13 @@ const fetchNamedReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_named_relea
     }
     return yield* fetchReleaseAsset(
       input.httpClient,
-      cliReleaseAssetUrl(input.version, fileName, input.releaseBaseUrl),
+      cliReleaseAssetUrl(
+        input.version,
+        fileName,
+        input.releaseBaseUrl,
+        process.env,
+        input.releaseRepository,
+      ),
       step,
       resume,
       onProgress,
@@ -520,6 +532,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
       input.httpClient,
       input.version,
       input.githubToken!,
+      input.releaseRepository,
     );
     return yield* fetchNamedReleaseAsset(
       input,

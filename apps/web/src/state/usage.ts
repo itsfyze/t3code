@@ -116,6 +116,7 @@ export function useUsage(
   input: UsageSummaryInput,
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
   hiddenProviders: ReadonlySet<UsageProviderKind> = NO_HIDDEN_PROVIDERS,
+  accountKey?: string,
 ): UsageView {
   const windowKey = JSON.stringify({
     sinceDay: input.sinceDay,
@@ -132,10 +133,34 @@ export function useUsage(
   const derive = () => ({
     marked,
     locale,
+    accountKey,
     ...selectEnvironmentUsage(
-      marked.map((environment) =>
-        environment.error === null ? environment : { ...environment, error: m(environment.error) },
-      ),
+      marked.map((environment) => {
+        const localized =
+          environment.error === null
+            ? environment
+            : { ...environment, error: m(environment.error) };
+        if (!accountKey || !localized.summary) return localized;
+        const sources = localized.summary.sources.filter(
+          ({ fingerprint }) =>
+            fingerprint.accountInstanceId !== undefined &&
+            `${environment.environmentId}:${fingerprint.accountInstanceId}` === accountKey,
+        );
+        const paths = new Set(sources.map(({ fingerprint }) => fingerprint.resolvedHomePath));
+        return {
+          ...localized,
+          summary: {
+            ...localized.summary,
+            sources,
+            buckets: localized.summary.buckets.filter(
+              (bucket) =>
+                bucket.provider === "codex" &&
+                bucket.sourcePath !== undefined &&
+                paths.has(bucket.sourcePath),
+            ),
+          },
+        };
+      }),
       selectedEnvironmentIds,
       hiddenProviders,
     ),
@@ -144,6 +169,7 @@ export function useUsage(
   const [derived, setDerived] = useState(derive);
   let current = derived;
   if (
+    derived.accountKey !== accountKey ||
     derived.marked !== marked ||
     derived.locale !== locale ||
     !sameSet(derived.selectedEnvironmentIds, selectedEnvironmentIds) ||
@@ -179,6 +205,7 @@ export function useUsage(
 
   const [lastAnswered, setLastAnswered] = useState<
     | (NonNullable<UsageView["shown"]> & {
+        readonly accountKey: string | undefined;
         readonly selection: typeof selectedEnvironmentIds;
         readonly hidden: typeof hiddenProviders;
       })
@@ -187,6 +214,7 @@ export function useUsage(
   if (
     answeredCount > 0 &&
     (lastAnswered?.merged !== merged ||
+      lastAnswered.accountKey !== accountKey ||
       lastAnswered.window !== input ||
       !sameSet(lastAnswered.selection, selectedEnvironmentIds) ||
       !sameSet(lastAnswered.hidden, hiddenProviders))
@@ -196,11 +224,13 @@ export function useUsage(
       merged,
       environments: selectedEnvironments,
       selection: selectedEnvironmentIds,
+      accountKey,
       hidden: hiddenProviders,
     });
   }
   const kept =
     lastAnswered !== null &&
+    lastAnswered.accountKey === accountKey &&
     sameSet(lastAnswered.selection, selectedEnvironmentIds) &&
     sameSet(lastAnswered.hidden, hiddenProviders)
       ? lastAnswered

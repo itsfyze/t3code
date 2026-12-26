@@ -15,6 +15,7 @@ import {
 import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
+import type { TurnTokenUsage } from "@t3tools/contracts";
 import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, LayoutGridIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
@@ -313,6 +314,9 @@ function AssistantMessageMeta({
           {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
         </SharedTooltipTrigger>
       )}
+      {!message.streaming && message.turnTokenUsage ? (
+        <AssistantCostBadge usage={message.turnTokenUsage} />
+      ) : null}
     </div>
   );
 }
@@ -371,6 +375,101 @@ function AssistantStatusBadge({ status }: { status: string }) {
     <span className="rounded-full border border-border/70 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
       {status}
     </span>
+  );
+}
+
+function formatUsdCost(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return "n/a";
+  if (value === 0) return "$0.00";
+  if (value < 0.0001) return "<$0.0001";
+  if (value < 0.01) return `~$${value.toFixed(4)}`;
+  if (value < 1) return `~$${value.toFixed(3)}`;
+  return `~$${value.toFixed(2)}`;
+}
+
+function formatTokenCount(value: number | undefined, unknown: string): string {
+  if (value === undefined || !Number.isFinite(value)) return unknown;
+  return Math.max(0, Math.round(value)).toLocaleString();
+}
+
+function AssistantCostBadge({ usage }: { usage: TurnTokenUsage }) {
+  const gt = useGT();
+  const unknown = gt`Unknown`;
+  const hasKnownCost =
+    typeof usage.estimatedCostUsd === "number" && Number.isFinite(usage.estimatedCostUsd);
+  const isUnpriced =
+    usage.costSource === "unpriced" || (!hasKnownCost && usage.costSource !== "provider_reported");
+  const label = hasKnownCost ? formatUsdCost(usage.estimatedCostUsd as number) : gt`Cost unknown`;
+  const model = usage.models?.[0];
+  const costSourceLabel =
+    usage.costSource === "priced"
+      ? gt`Estimated (pricing registry)`
+      : usage.costSource === "provider_reported"
+        ? gt`Provider reported`
+        : gt`Unavailable (no matching pricing)`;
+  const completeness =
+    usage.usageStatus === "complete"
+      ? gt`Complete`
+      : usage.usageStatus === "partial"
+        ? gt`Partial`
+        : gt`Unavailable`;
+  const tooltip = (
+    <div className="space-y-1 text-xs">
+      <div>
+        <span className="text-muted-foreground">{gt`Model`}:</span> {model ?? unknown}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Input tokens`}:</span>{" "}
+        {formatTokenCount(usage.inputTokens, unknown)}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Cached input tokens`}:</span>{" "}
+        {formatTokenCount(usage.cachedInputTokens, unknown)}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Cache creation tokens`}:</span>{" "}
+        {formatTokenCount(usage.cacheCreationTokens, unknown)}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Output tokens`}:</span>{" "}
+        {formatTokenCount(usage.outputTokens, unknown)}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Reasoning tokens`}:</span>{" "}
+        {formatTokenCount(usage.reasoningTokens, unknown)}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Estimated API-equivalent cost`}:</span>{" "}
+        {hasKnownCost ? formatUsdCost(usage.estimatedCostUsd as number) : unknown}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Pricing source`}:</span> {costSourceLabel}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Data completeness`}:</span> {completeness}
+      </div>
+      <div>
+        <span className="text-muted-foreground">{gt`Actual reported charges`}:</span> {unknown}
+      </div>
+    </div>
+  );
+
+  return (
+    <SharedTooltipTrigger
+      render={
+        <button
+          type="button"
+          className={cn(
+            "text-xs tabular-nums underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring rounded-sm",
+            isUnpriced ? "text-muted-foreground/80" : "text-muted-foreground",
+          )}
+          aria-label={gt`Estimated API-equivalent cost ${label}`}
+        />
+      }
+      label={tooltip}
+    >
+      {label}
+    </SharedTooltipTrigger>
   );
 }
 

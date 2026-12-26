@@ -1,4 +1,20 @@
 import {
+  PersistentModeConfigureInput,
+  PersistentModeControlInput,
+  PersistentModeError,
+  PersistentModeGetInput,
+  PersistentModeListActiveResult,
+  PersistentModeSession,
+  PersistentModeSubscribeInput,
+  PersistentModeUpdateLimitInput,
+} from "./persistentMode.ts";
+import {
+  EnvironmentSyncApplyResult,
+  EnvironmentSyncManifest,
+  EnvironmentSyncSetRoleInput,
+  EnvironmentSyncStatus,
+} from "./environmentSync.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -703,6 +719,13 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  environmentSyncGetStatus: "environmentSync.getStatus",
+  environmentSyncSetRole: "environmentSync.setRole",
+  environmentSyncGetManifest: "environmentSync.getManifest",
+  environmentSyncApplyManifest: "environmentSync.applyManifest",
+  environmentSyncSetAutoSync: "environmentSync.setAutoSync",
+  environmentSyncSetAppearance: "environmentSync.setAppearance",
+
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -718,6 +741,12 @@ export const WS_METHODS = {
   homeWidgetsSubscribe: "homeWidgets.subscribe",
   homeWidgetsDelete: "homeWidgets.delete",
   homeWidgetsApplyEdits: "homeWidgets.applyEdits",
+  persistentModeGet: "persistentMode.get",
+  persistentModeListActive: "persistentMode.listActive",
+  persistentModeConfigure: "persistentMode.configure",
+  persistentModeUpdateLimit: "persistentMode.updateLimit",
+  persistentModeControl: "persistentMode.control",
+  persistentModeSubscribe: "persistentMode.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -1199,6 +1228,37 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
     settingsDefaultsDigest: Schema.optionalKey(TrimmedNonEmptyString),
   }),
   success: ServerSettingsUpdateResult,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsEnvironmentSyncGetStatusRpc = Rpc.make(WS_METHODS.environmentSyncGetStatus, {
+  payload: Schema.Struct({}),
+  success: EnvironmentSyncStatus,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+const WsEnvironmentSyncSetRoleRpc = Rpc.make(WS_METHODS.environmentSyncSetRole, {
+  payload: EnvironmentSyncSetRoleInput,
+  success: EnvironmentSyncStatus,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+const WsEnvironmentSyncGetManifestRpc = Rpc.make(WS_METHODS.environmentSyncGetManifest, {
+  payload: Schema.Struct({}),
+  success: EnvironmentSyncManifest,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+const WsEnvironmentSyncApplyManifestRpc = Rpc.make(WS_METHODS.environmentSyncApplyManifest, {
+  payload: Schema.Struct({ manifest: EnvironmentSyncManifest }),
+  success: EnvironmentSyncApplyResult,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+const WsEnvironmentSyncSetAutoSyncRpc = Rpc.make(WS_METHODS.environmentSyncSetAutoSync, {
+  payload: Schema.Struct({ enabled: Schema.Boolean }),
+  success: EnvironmentSyncStatus,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+const WsEnvironmentSyncSetAppearanceRpc = Rpc.make(WS_METHODS.environmentSyncSetAppearance, {
+  payload: Schema.Struct({ persistentModeAccentColor: Schema.String }),
+  success: EnvironmentSyncStatus,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
@@ -2717,6 +2777,42 @@ const WsHomeWidgetsApplyEditsRpc = Rpc.make(WS_METHODS.homeWidgetsApplyEdits, {
   error: Schema.Union([HomeWidgetError, EnvironmentAuthorizationError]),
 });
 
+const WsPersistentModeGetRpc = Rpc.make(WS_METHODS.persistentModeGet, {
+  payload: PersistentModeGetInput,
+  success: Schema.NullOr(PersistentModeSession),
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeListActiveRpc = Rpc.make(WS_METHODS.persistentModeListActive, {
+  success: PersistentModeListActiveResult,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeConfigureRpc = Rpc.make(WS_METHODS.persistentModeConfigure, {
+  payload: PersistentModeConfigureInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeUpdateLimitRpc = Rpc.make(WS_METHODS.persistentModeUpdateLimit, {
+  payload: PersistentModeUpdateLimitInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeControlRpc = Rpc.make(WS_METHODS.persistentModeControl, {
+  payload: PersistentModeControlInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+});
+
+const WsPersistentModeSubscribeRpc = Rpc.make(WS_METHODS.persistentModeSubscribe, {
+  payload: PersistentModeSubscribeInput,
+  success: PersistentModeSession,
+  error: Schema.Union([PersistentModeError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
 const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
@@ -2826,6 +2922,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
+  WsEnvironmentSyncGetStatusRpc,
+  WsEnvironmentSyncSetRoleRpc,
+  WsEnvironmentSyncGetManifestRpc,
+  WsEnvironmentSyncApplyManifestRpc,
+  WsEnvironmentSyncSetAutoSyncRpc,
+  WsEnvironmentSyncSetAppearanceRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,
@@ -2878,6 +2980,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsDeleteDefinitionRpc,
   WsScheduledTasksSubscribeRpc,
   WsHomeWidgetsSubscribeRpc,
+  WsPersistentModeGetRpc,
+  WsPersistentModeListActiveRpc,
+  WsPersistentModeConfigureRpc,
+  WsPersistentModeUpdateLimitRpc,
+  WsPersistentModeControlRpc,
+  WsPersistentModeSubscribeRpc,
   WsHomeWidgetsDeleteRpc,
   WsHomeWidgetsApplyEditsRpc,
   WsScheduledTasksUpsertRpc,

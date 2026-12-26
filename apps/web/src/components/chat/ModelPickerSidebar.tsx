@@ -62,7 +62,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
   setHoveredInstanceId: Dispatch<SetStateAction<ProviderInstanceId | null>>;
 }) {
-  const account = isProviderAccount(props.entry.instanceId);
+  const account = props.entry.driverKind === "codex" || isProviderAccount(props.entry.instanceId);
   const isUnavailable = !isProviderInstancePickerReady(props.entry);
   const isContextDisabled = props.disabledInstanceIds?.has(props.entry.instanceId) ?? false;
   const unavailableSelectionIsReachable =
@@ -108,8 +108,8 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
         accentColor={props.entry.accentColor}
         acpRegistryAgentId={props.entry.acpRegistryAgentId}
         acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
-        showBadge={showInstanceBadge}
-        badgeText={props.badgeText}
+        showBadge={account || showInstanceBadge}
+        badgeText={account ? undefined : props.badgeText}
         className="size-6 z-30"
         iconClassName="size-5"
         indicatorBackground={

@@ -5,6 +5,13 @@ import ReactDOM from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./index.css";
 
+try {
+  const accent = localStorage.getItem("t3code.persistentMode.accentColor.v1");
+  if (accent && /^#[0-9a-fA-F]{6}$/.test(accent)) {
+    document.documentElement.style.setProperty("--persistent-accent", accent.toUpperCase());
+  }
+} catch {}
+
 import { trackKeyboardLayout } from "@t3tools/shared/keyboardLayout";
 import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";
 import { isElectron } from "./env";
