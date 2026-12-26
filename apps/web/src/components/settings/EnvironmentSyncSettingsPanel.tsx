@@ -1,59 +1,42 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { msg, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { serverEnvironment } from "../../state/server";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useEnvironments } from "../../state/environments";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
-import type { EnvironmentId } from "@t3tools/contracts";
-
-type EnvSyncStatus = {
-  environmentId: string;
-  role: "primary" | "remote" | "unconfigured";
-  syncGroupId: string | null;
-  primaryEnvironmentId: string | null;
-  revision: number;
-  checksum: string | null;
-  lastSyncedAt: string | null;
-  lastSyncError: string | null;
-  driftState: string;
-  autoSyncEnabled: boolean;
-  appearance: { persistentModeAccentColor: string };
-  providerStatuses: Array<{
-    provider: string;
-    profileName: string;
-    state: string;
-    message: string | null;
-  }>;
-};
+import type { EnvironmentId, EnvironmentSyncStatus } from "@t3tools/contracts";
 
 export function EnvironmentSyncSettingsPanel() {
   const gt = useGT();
   const { target } = useSettingsScope();
   const envId = target?.environmentId as EnvironmentId | undefined;
   const { environments } = useEnvironments();
-  const getStatus = useAtomCommand(serverEnvironment.environmentSyncGetStatus as any, {
+  const getStatus = useAtomQueryRunner(serverEnvironment.environmentSyncGetStatus, {
     reportFailure: false,
   });
-  const setRole = useAtomCommand(serverEnvironment.environmentSyncSetRole as any, {
+  const setRole = useAtomCommand(serverEnvironment.environmentSyncSetRole, {
     reportFailure: false,
   });
-  const getManifest = useAtomCommand(serverEnvironment.environmentSyncGetManifest as any, {
+  const getManifest = useAtomQueryRunner(serverEnvironment.environmentSyncGetManifest, {
     reportFailure: false,
   });
-  const applyManifest = useAtomCommand(serverEnvironment.environmentSyncApplyManifest as any, {
+  const applyManifest = useAtomCommand(serverEnvironment.environmentSyncApplyManifest, {
     reportFailure: false,
   });
-  const setAutoSync = useAtomCommand(serverEnvironment.environmentSyncSetAutoSync as any, {
+  const setAutoSync = useAtomCommand(serverEnvironment.environmentSyncSetAutoSync, {
     reportFailure: false,
   });
-  const [status, setStatus] = useState<EnvSyncStatus | null>(null);
-  const [allStatuses, setAllStatuses] = useState<Record<string, EnvSyncStatus | null>>({});
+  const [status, setStatus] = useState<EnvironmentSyncStatus | null>(null);
+  const [allStatuses, setAllStatuses] = useState<Record<string, EnvironmentSyncStatus | null>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>("");
 
+  // Stable inputs keep the status refresh effect from refetching on every render.
+  // oxlint-disable-next-line t3code/no-manual-memo -- connected environment identity is an effect dependency.
   const connectedEnvs = useMemo(
     () =>
       environments.filter((e) => {
@@ -63,23 +46,24 @@ export function EnvironmentSyncSettingsPanel() {
     [environments],
   );
 
+  // oxlint-disable-next-line t3code/no-manual-memo -- stable callback prevents status refresh loops.
   const refresh = useCallback(async () => {
     if (!envId) return;
-    const r = await getStatus({ environmentId: envId, input: {} } as any);
-    if ((r as any)?.ok) setStatus((r as any).value);
+    const r = await getStatus({ environmentId: envId, input: {} });
+    if (r._tag === "Success") setStatus(r.value);
     const entries = await Promise.all(
       connectedEnvs.map(async (e) => {
-        const sr = await getStatus({ environmentId: e.environmentId, input: {} } as any);
-        return [
-          e.environmentId,
-          (sr as any)?.ok ? ((sr as any).value as EnvSyncStatus) : null,
-        ] as const;
+        const sr = await getStatus({ environmentId: e.environmentId, input: {} });
+        return [e.environmentId, sr._tag === "Success" ? sr.value : null] as const;
       }),
     );
     setAllStatuses(Object.fromEntries(entries));
   }, [envId, connectedEnvs, getStatus]);
 
+  // Load the remote sync status snapshot for the selected environment when the panel becomes active.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- settings are fetched from the environment RPC on mount.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the async RPC result populates this panel's view.
     void refresh();
   }, [refresh]);
 
@@ -87,8 +71,8 @@ export function EnvironmentSyncSettingsPanel() {
     if (!envId) return;
     setBusy(true);
     setMessage("");
-    const r = await setRole({ environmentId: envId, input: { role: "primary" } } as any);
-    if ((r as any)?.ok) setStatus((r as any).value);
+    const r = await setRole({ environmentId: envId, input: { role: "primary" } });
+    if (r._tag === "Success") setStatus(r.value);
     setBusy(false);
     void refresh();
   }
@@ -107,8 +91,8 @@ export function EnvironmentSyncSettingsPanel() {
     const r = await setRole({
       environmentId: envId,
       input: { role: "remote", primaryEnvironmentId: primaryId, syncGroupId: groupId || undefined },
-    } as any);
-    if ((r as any)?.ok) setStatus((r as any).value);
+    });
+    if (r._tag === "Success") setStatus(r.value);
     setBusy(false);
     void refresh();
   }
@@ -118,12 +102,12 @@ export function EnvironmentSyncSettingsPanel() {
     setBusy(true);
     setMessage("");
     try {
-      const m = await getManifest({ environmentId: envId, input: {} } as any);
-      if (!(m as any)?.ok) {
-        setMessage("Could not read manifest from this environment.");
+      const m = await getManifest({ environmentId: envId, input: {} });
+      if (m._tag !== "Success") {
+        setMessage(gt`Could not read manifest from this environment.`);
         return;
       }
-      const manifest = (m as any).value;
+      const manifest = m.value;
       const localStatus = status;
       const isPrimary = localStatus?.role === "primary";
       const remotes = connectedEnvs.filter((e) => {
@@ -147,10 +131,11 @@ export function EnvironmentSyncSettingsPanel() {
       });
       if (remotes.length === 0) {
         // fallback: apply locally (useful for drift restore on a remote)
-        const a = await applyManifest({ environmentId: envId, input: { manifest } } as any);
+        const a = await applyManifest({ environmentId: envId, input: { manifest } });
+        const result = a._tag === "Success" ? a.value : null;
         setMessage(
-          (a as any)?.value?.message ??
-            ((a as any)?.value?.applied ? "Sync applied locally." : "No remote targets found."),
+          result?.message ??
+            (result?.applied ? gt`Sync applied locally.` : gt`No remote targets found.`),
         );
       } else {
         const results: string[] = [];
@@ -158,11 +143,10 @@ export function EnvironmentSyncSettingsPanel() {
           const a = await applyManifest({
             environmentId: remote.environmentId,
             input: { manifest },
-          } as any);
-          const ok = (a as any)?.ok && (a as any)?.value?.applied;
-          results.push(
-            `${remote.label}: ${ok ? "synced" : ((a as any)?.value?.message ?? "failed")}`,
-          );
+          });
+          const result = a._tag === "Success" ? a.value : null;
+          const ok = result?.applied ?? false;
+          results.push(`${remote.label}: ${ok ? gt`Synced` : (result?.message ?? gt`Failed`)}`);
         }
         setMessage(results.join(" | "));
       }
@@ -183,18 +167,18 @@ export function EnvironmentSyncSettingsPanel() {
         ? connectedEnvs.find((e) => e.environmentId === primaryId)
         : null;
       const sourceEnvId = primaryEnv?.environmentId ?? envId;
-      const m = await getManifest({ environmentId: sourceEnvId, input: {} } as any);
-      if (!(m as any)?.ok) {
-        setMessage("Could not read manifest for restore.");
+      const m = await getManifest({ environmentId: sourceEnvId, input: {} });
+      if (m._tag !== "Success") {
+        setMessage(gt`Could not read manifest for restore.`);
         return;
       }
       const a = await applyManifest({
         environmentId: envId,
-        input: { manifest: (m as any).value },
-      } as any);
+        input: { manifest: m.value },
+      });
+      const result = a._tag === "Success" ? a.value : null;
       setMessage(
-        (a as any)?.value?.message ??
-          ((a as any)?.value?.applied ? "Drift restored." : "Restore not applied."),
+        result?.message ?? (result?.applied ? gt`Drift restored.` : gt`Restore not applied.`),
       );
       await refresh();
     } finally {
@@ -208,8 +192,8 @@ export function EnvironmentSyncSettingsPanel() {
     const r = await setAutoSync({
       environmentId: envId,
       input: { enabled: !status.autoSyncEnabled },
-    } as any);
-    if ((r as any)?.ok) setStatus((r as any).value);
+    });
+    if (r._tag === "Success") setStatus(r.value);
     setBusy(false);
   }
 
@@ -220,7 +204,9 @@ export function EnvironmentSyncSettingsPanel() {
           id="environment-sync-role"
           title={gt`This environment`}
           description={gt`Primary is authoritative. Remotes receive and restore portable configuration over authenticated environment connections.`}
-          control={<div className="text-xs text-muted-foreground">{status?.role ?? "unknown"}</div>}
+          control={
+            <div className="text-xs text-muted-foreground">{status?.role ?? gt`Unknown`}</div>
+          }
         />
         <SettingsRow
           id="environment-sync-group"
@@ -240,7 +226,7 @@ export function EnvironmentSyncSettingsPanel() {
           description={gt`Last sync, revision, drift and errors from the backend.`}
           control={
             <div className="text-xs text-muted-foreground text-right">
-              {status?.driftState ?? "unknown"} · rev {status?.revision ?? 0}
+              {status?.driftState ?? gt`Unknown`} {gt`· rev ${status?.revision ?? 0}`}
               {status?.lastSyncedAt ? (
                 <>
                   <br />
@@ -303,7 +289,7 @@ export function EnvironmentSyncSettingsPanel() {
           control={
             <div className="text-xs text-muted-foreground text-right max-w-[320px] space-y-1">
               {connectedEnvs.length === 0 ? (
-                <div>None</div>
+                <div>{gt`None`}</div>
               ) : (
                 connectedEnvs.map((e) => {
                   const s = allStatuses[e.environmentId];
@@ -332,7 +318,7 @@ export function EnvironmentSyncSettingsPanel() {
           control={
             <div className="text-xs text-muted-foreground text-right max-w-[320px] space-y-1">
               {(status?.providerStatuses?.length ?? 0) === 0 ? (
-                <div>No provider profiles detected</div>
+                <div>{gt`No provider profiles detected`}</div>
               ) : (
                 status!.providerStatuses.map((p) => (
                   <div key={`${p.provider}-${p.profileName}`} className="break-all">

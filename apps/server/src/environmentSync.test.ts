@@ -35,13 +35,13 @@ describe("environmentSync", () => {
 
   it("excludes machine-specific workspaces from portable settings", () => {
     const portable = portableServerSettings({
-      editor: { theme: "x" },
+      responseStreamingMode: "paragraph",
+      agentFeedback: { mode: "on-request" },
       workspaces: [{ path: "C:\\secret" }],
-      defaultModelByProvider: { codex: "gpt-5" },
-    }) as any;
-    expect(portable.workspaces).toBeUndefined();
-    expect(portable.editor).toEqual({ theme: "x" });
-    expect(portable.defaultModelByProvider).toEqual({ codex: "gpt-5" });
+    });
+    expect(portable.responseStreamingMode).toBe("paragraph");
+    expect(portable.agentFeedback).toEqual({ mode: "on-request" });
+    expect("workspaces" in portable).toBe(false);
   });
 
   it("validates manifest checksum and rejects tampering", () => {
@@ -101,6 +101,37 @@ describe("environmentSync", () => {
     };
     expect(validateManifestForState(primary, ok as any)).toBe(
       "This environment is not configured as a remote.",
+    );
+  });
+
+  it("rejects changed manifest content without advancing the revision", () => {
+    const accepted = buildManifestFromSettings({
+      settings: { responseStreamingMode: "paragraph" },
+      syncGroupId: "g1",
+      revision: 5,
+      primaryEnvironmentId: "p1",
+      issuedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const remote = {
+      ...defaultSyncState(),
+      role: "remote" as const,
+      syncGroupId: "g1",
+      primaryEnvironmentId: "p1",
+      revision: 5,
+      checksum: accepted.checksum,
+      lastAppliedManifest: accepted,
+    };
+    const changed = buildManifestFromSettings({
+      settings: { responseStreamingMode: "token" },
+      syncGroupId: "g1",
+      revision: 5,
+      primaryEnvironmentId: "p1",
+      issuedAt: "2026-01-01T00:00:01.000Z",
+    });
+
+    expect(validateManifestForState(remote, accepted)).toBeNull();
+    expect(validateManifestForState(remote, changed)).toBe(
+      "Manifest content changed without a revision advance.",
     );
   });
 });

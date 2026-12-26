@@ -9,7 +9,7 @@ export interface DurableInferenceUsageRecord {
   readonly environmentId: string | null;
   readonly accountKey: string | null;
   readonly persistentModeSessionId: string | null;
-  readonly runtimeMode: string | null;
+  readonly executionMode: "normal" | "persistent" | "native-goal" | "unknown";
   readonly inputTokens: number | null;
   readonly cachedInputTokens: number | null;
   readonly cacheCreationTokens: number | null;
@@ -60,7 +60,7 @@ export function normalizeTurnUsageRecord(input: {
   readonly environmentId?: string | null;
   readonly accountKey?: string | null;
   readonly persistentModeSessionId?: string | null;
-  readonly runtimeMode?: string | null;
+  readonly executionMode?: "normal" | "persistent" | "native-goal" | "unknown";
   readonly turnTokenUsage: TurnTokenUsage | undefined;
   readonly recordedAt: string | null;
 }): DurableInferenceUsageRecord | null {
@@ -93,7 +93,7 @@ export function normalizeTurnUsageRecord(input: {
     environmentId: asString(input.environmentId),
     accountKey: asString(input.accountKey),
     persistentModeSessionId: asString(input.persistentModeSessionId),
-    runtimeMode: asString(input.runtimeMode),
+    executionMode: input.executionMode ?? "unknown",
     inputTokens: asFiniteNumber(usage.inputTokens),
     cachedInputTokens: asFiniteNumber(usage.cachedInputTokens),
     cacheCreationTokens: asFiniteNumber(usage.cacheCreationTokens),

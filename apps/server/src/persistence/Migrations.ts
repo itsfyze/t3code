@@ -504,6 +504,11 @@ const migrationEntries = [
   [173, "RemoteResultIndex", () => import("./Migrations/173_RemoteResultIndex.ts")],
   [174, "PersistentModeSessions", () => import("./Migrations/174_PersistentModeSessions.ts")],
   [175, "PersistentModeStats", () => import("./Migrations/175_PersistentModeStats.ts")],
+  [
+    176,
+    "PersistentModeActivitySnapshots",
+    () => import("./Migrations/176_PersistentModeActivitySnapshots.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

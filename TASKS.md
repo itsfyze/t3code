@@ -300,3 +300,15 @@
 - Playwright: manual isolated paired DOM smoke verified Persistent Mode Engine UI; automated script drafted (scripts/playwright-ui-smoke.mjs) but not promoted to CI-passing suite.
 - Installer: fresh Desktop installer rebuilt/validated (payload 400 files/29 sidecar natives). No silent NSIS execution against isolated app-data (risk of registry/launch side effects); production app-data mtimes recorded unchanged.
 - Still not fully completed to strict objective wording: full runtime-event append/apply for all entities in harness, new mock-provider lifecycle test file suite, automated Playwright fixture-backend suite for usage/persistent-stats/activation warnings/sidebar totals, and automated installer upgrade/data-preservation run.
+
+## 2026-12-25 pre-merge review fixes
+
+- Fixed Environment Sync query runners/result handling, limited portable settings to fields in the real ServerSettings contract, rejected same-revision/different-checksum manifests, and refresh the primary revision before publishing a manifest.
+- Durable inference accounting now reads `turnTokenUsage`, attributes execution mode from each run's linked originating user message (including internal Persistent Mode `/goal` dispatches), and honors the requested timezone. Test fixtures intentionally give context `tokenUsage` false values and cover normal, Persistent Mode, Native Goal and timezone attribution.
+- Native Goal run-start validation now checks native-goal capability rather than compatibility continuation capability. Claude responses with no measured counts are marked unpriced instead of receiving a priced zero estimate.
+- Persistent Mode statistics now retain durable cumulative snapshots and attribute active-time deltas to observed dates; pauses remain excluded by the stored active elapsed clock.
+- The marker display sanitizer preserves marker-like syntax inside inline code and open streaming fences. CLI release defaults to the `itsfyze/t3code` fork and desktop shell allowlists pass the optional repository override through.
+- Regenerated the 11 stale web translation catalogs; `i18n:check` passes.
+- Verification: focused affected suites passed (20 files, 245 tests); `effect-tsgo tsc --noEmit` passed for server, web, contracts and desktop; changed-file type-aware Oxlint exited 0; `i18n:check` passes. The targeted Windows PowerShell profile propagation regression passes. The full `DesktopShellEnvironment.test.ts` run is 18/19 on this Windows host; its one remaining failure is the existing Darwin-only fallback path fixture combining a Windows temp path with POSIX path expectations. No application, installer or live provider was run.
+- Merge remains pending final diff/target review. Preserve pre-existing `scripts/build-server-artifact.ts` and `outputs/`.
+- Environment Sync's periodic worker is now `forkScoped` so it follows the server layer lifetime instead of leaking as a detached daemon.

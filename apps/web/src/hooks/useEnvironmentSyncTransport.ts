@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useAtomCommand } from "../state/use-atom-command";
+import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { serverEnvironment } from "../state/server";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "../state/presentation";
@@ -23,19 +24,20 @@ const POLL_MS = 4000;
 
 export function useEnvironmentSyncTransport(enabled = true) {
   const { environments } = useEnvironments();
-  const getStatus = useAtomCommand(serverEnvironment.environmentSyncGetStatus as any, {
+  const getStatus = useAtomQueryRunner(serverEnvironment.environmentSyncGetStatus, {
     reportFailure: false,
   });
-  const getManifest = useAtomCommand(serverEnvironment.environmentSyncGetManifest as any, {
+  const getManifest = useAtomQueryRunner(serverEnvironment.environmentSyncGetManifest, {
     reportFailure: false,
   });
-  const applyManifest = useAtomCommand(serverEnvironment.environmentSyncApplyManifest as any, {
+  const applyManifest = useAtomCommand(serverEnvironment.environmentSyncApplyManifest, {
     reportFailure: false,
   });
-  const lastPushedChecksum = useRef<string | null>(null);
   const lastAttemptAt = useRef(0);
   const inFlight = useRef(false);
 
+  // Keep the polling timer and environment RPC sync loop active only while this hook is mounted.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- this effect owns a timer and remote sync work.
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
@@ -54,8 +56,8 @@ export function useEnvironmentSyncTransport(enabled = true) {
         if (connected.length < 2) return;
         const statuses = await Promise.all(
           connected.map(async (e) => {
-            const r = await getStatus({ environmentId: e.environmentId, input: {} } as any);
-            return (r as any)?.ok ? { env: e, status: (r as any).value as SyncStatus } : null;
+            const r = await getStatus({ environmentId: e.environmentId, input: {} });
+            return r._tag === "Success" ? { env: e, status: r.value as SyncStatus } : null;
           }),
         );
         const ok = statuses.filter(Boolean) as Array<{
@@ -66,10 +68,10 @@ export function useEnvironmentSyncTransport(enabled = true) {
         if (!primary) return;
         const manifestRes = await getManifest({
           environmentId: primary.env.environmentId,
-          input: {} as any,
-        } as any);
-        if (!(manifestRes as any)?.ok) return;
-        const manifest = (manifestRes as any).value;
+          input: {},
+        });
+        if (manifestRes._tag !== "Success") return;
+        const manifest = manifestRes.value;
         const targets = ok.filter(
           (x) =>
             x.env.environmentId !== primary.env.environmentId &&
@@ -91,16 +93,15 @@ export function useEnvironmentSyncTransport(enabled = true) {
         const allTargets = new Map<string, (typeof targets)[number]>();
         for (const t of [...targets, ...drifted]) allTargets.set(t.env.environmentId, t);
         if (allTargets.size === 0) {
-          lastPushedChecksum.current = manifest.checksum;
           return;
         }
         for (const t of allTargets.values()) {
-          await applyManifest({
+          const result = await applyManifest({
             environmentId: t.env.environmentId as EnvironmentId,
             input: { manifest },
-          } as any);
+          });
+          if (result._tag !== "Success" || !result.value.applied) continue;
         }
-        lastPushedChecksum.current = manifest.checksum;
       } finally {
         inFlight.current = false;
       }

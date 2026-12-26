@@ -13,11 +13,11 @@ Set the role in **Settings > Connections > Environment sync**.
 
 Portable settings only:
 
-- editor and appearance settings (including Persistent Mode accent)
-- keybindings
-- default model/provider preferences
-- interaction/notification preferences
+- response streaming mode and agent feedback preference
+- Persistent Mode accent color
 - provider profile metadata (names/ids/mode) for provisioning status
+
+Workspace paths and machine-specific settings remain local. Provider profile credentials are never copied.
 
 ## What does not sync
 

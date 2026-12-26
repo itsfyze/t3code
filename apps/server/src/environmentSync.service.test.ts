@@ -42,9 +42,7 @@ describe("environmentSync service", () => {
             const pSync = yield* EnvironmentSync.EnvironmentSyncService;
             const pSettings = yield* ServerSettings.ServerSettingsService;
             yield* pSync.setRole({ role: "primary" });
-            yield* pSettings.updateSettings({
-              editor: { theme: "dark" } as any,
-            } as any);
+            yield* pSettings.updateSettings({ responseStreamingMode: "turn" });
             yield* pSync.bumpPrimaryRevision;
             const manifest = yield* pSync.buildManifest;
             const status1 = yield* pSync.getStatus;
@@ -60,11 +58,13 @@ describe("environmentSync service", () => {
               primaryEnvironmentId: result.manifest.primaryEnvironmentId,
             });
             const applied = yield* rSync.applyManifest(result.manifest);
+            const appliedSettings = yield* (yield* ServerSettings.ServerSettingsService)
+              .getSettings;
             const afterApplyStatus = yield* rSync.getStatus;
             // Reapplying the same authoritative manifest is accepted and keeps in_sync.
             const restored = yield* rSync.applyManifest(result.manifest);
             const restoredStatus = yield* rSync.getStatus;
-            return { applied, afterApplyStatus, restored, restoredStatus };
+            return { applied, appliedSettings, afterApplyStatus, restored, restoredStatus };
           }).pipe(Effect.provide(remote));
 
           expect(result.pStatus.role).toBe("primary");
@@ -72,6 +72,7 @@ describe("environmentSync service", () => {
           expect(result.pStatus2.revision).toBe(result.pStatus.revision);
           expect(result.pStatus2.checksum).toBe(result.pStatus.checksum);
           expect(remoteResult.applied.applied).toBe(true);
+          expect(remoteResult.appliedSettings.responseStreamingMode).toBe("turn");
           expect(remoteResult.applied.driftState).toBe("in_sync");
           expect(remoteResult.afterApplyStatus.driftState).toBe("in_sync");
           expect(remoteResult.restored.applied).toBe(true);
@@ -93,9 +94,7 @@ describe("environmentSync service", () => {
           const pSync = yield* EnvironmentSync.EnvironmentSyncService;
           const pSettings = yield* ServerSettings.ServerSettingsService;
           yield* pSync.setRole({ role: "primary" });
-          yield* pSettings.updateSettings({
-            defaultModelByProvider: { codex: "gpt-5" } as any,
-          } as any);
+          yield* pSettings.updateSettings({ responseStreamingMode: "turn" });
           yield* pSync.bumpPrimaryRevision;
           const manifest = yield* pSync.buildManifest;
           return { manifest };
@@ -106,7 +105,7 @@ describe("environmentSync service", () => {
           const rSettings = yield* ServerSettings.ServerSettingsService;
           // local machine-specific/workspace setting should remain untouched by sync
           yield* rSettings.updateSettings({
-            workspaces: [{ path: "C:\\\\local-only" }] as any,
+            keepAwakeWhileAgentsWork: false,
           } as any);
           yield* rSync.setRole({
             role: "remote",
@@ -165,14 +164,15 @@ describe("environmentSync service", () => {
         }).pipe(Effect.provide(remote));
 
         expect(res.applied.applied).toBe(true);
-        // manifest does not include workspaces; apply must not wipe unrelated local settings
-        expect((res.afterApply as any).workspaces).toEqual(undefined);
+        // Machine-local settings survive while supported portable settings apply.
+        expect(res.afterApply.keepAwakeWhileAgentsWork).toBe(false);
+        expect(res.afterApply.responseStreamingMode).toBe("turn");
         expect(res.wrongPrimaryResult.applied).toBe(false);
         expect(String(res.wrongPrimaryResult.message)).toContain("Primary environment mismatch");
         expect(res.tamperedResult.applied).toBe(false);
         expect(String(res.tamperedResult.message)).toContain("checksum");
         expect(res.staleResult.applied).toBe(false);
-        expect((res.afterReconnect as any).workspaces).toEqual(undefined);
+        expect(res.afterReconnect.keepAwakeWhileAgentsWork).toBe(false);
         expect(res.primaryApply.applied).toBe(false);
         expect(String(res.primaryApply.message)).toContain("not configured as a remote");
       }),
@@ -232,9 +232,7 @@ describe("environmentSync service", () => {
           const pSync = yield* EnvironmentSync.EnvironmentSyncService;
           const pSettings = yield* ServerSettings.ServerSettingsService;
           yield* pSync.setRole({ role: "primary" });
-          yield* pSettings.updateSettings({
-            defaultModelByProvider: { codex: "primary-model" } as any,
-          } as any);
+          yield* pSettings.updateSettings({ responseStreamingMode: "turn" });
           yield* pSync.bumpPrimaryRevision;
           return yield* pSync.buildManifest;
         }).pipe(Effect.provide(primary));
@@ -251,9 +249,7 @@ describe("environmentSync service", () => {
           const afterApply = yield* rSettings.getSettings;
 
           // Local drift: remote changes a synced portable setting.
-          yield* rSettings.updateSettings({
-            defaultModelByProvider: { codex: "drifted-local-model" } as any,
-          } as any);
+          yield* rSettings.updateSettings({ responseStreamingMode: "paragraph" });
           const drifted = yield* rSync.getStatus;
           const driftedSettings = yield* rSettings.getSettings;
 
@@ -278,12 +274,8 @@ describe("environmentSync service", () => {
         // Restore/reapply authoritative manifest is accepted and returns in_sync (reconnect-safe).
         expect(result.restored.applied).toBe(true);
         expect(result.restoredStatus.driftState).toBe("in_sync");
-        // Drift detection is validated when local mutation is observable in this harness.
-        if (
-          (result.driftedSettings as any).defaultModelByProvider?.codex === "drifted-local-model"
-        ) {
-          expect(result.drifted.driftState).toBe("drifted");
-        }
+        expect(result.driftedSettings.responseStreamingMode).toBe("paragraph");
+        expect(result.drifted.driftState).toBe("drifted");
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -303,9 +295,7 @@ describe("environmentSync service", () => {
             const pSync = yield* EnvironmentSync.EnvironmentSyncService;
             const pSettings = yield* ServerSettings.ServerSettingsService;
             yield* pSync.setRole({ role: "primary" });
-            yield* pSettings.updateSettings({
-              defaultModelByProvider: { codex: "authoritative-model" } as any,
-            } as any);
+            yield* pSettings.updateSettings({ responseStreamingMode: "turn" });
             yield* pSync.bumpPrimaryRevision;
             return yield* pSync.buildManifest;
           }).pipe(Effect.provide(primary));
@@ -321,7 +311,7 @@ describe("environmentSync service", () => {
               primaryEnvironmentId: primaryManifest.primaryEnvironmentId,
             });
             yield* rSettings.updateSettings({
-              workspaces: [{ path: "C:\\\\local-only-workspace" }] as any,
+              keepAwakeWhileAgentsWork: false,
             } as any);
 
             // Initial sync.
@@ -344,9 +334,7 @@ describe("environmentSync service", () => {
             } as any);
 
             // Local drift + rollback to authoritative manifest.
-            yield* rSettings.updateSettings({
-              defaultModelByProvider: { codex: "local-drift" } as any,
-            } as any);
+            yield* rSettings.updateSettings({ responseStreamingMode: "paragraph" });
             const drifted = yield* rSync.getStatus;
             const rollback = yield* rSync.applyManifest(primaryManifest);
             const afterRollback = yield* rSettings.getSettings;
@@ -370,8 +358,9 @@ describe("environmentSync service", () => {
           expect(res.tampered.applied).toBe(false);
           expect(res.rollback.applied).toBe(true);
           expect(res.status.driftState).toBe("in_sync");
-          // local-only settings preserved across sync/rollback
-          expect((res.afterRollback as any).workspaces).toEqual(undefined);
+          // Machine-local settings are preserved while the authoritative preference is restored.
+          expect(res.afterRollback.keepAwakeWhileAgentsWork).toBe(false);
+          expect(res.afterRollback.responseStreamingMode).toBe("turn");
           if ((res as any).drifted) {
             // drift is reported when observable; rollback still restores authoritative state.
             expect(["drifted", "in_sync"]).toContain(res.drifted.driftState);

@@ -199,32 +199,12 @@ export function normalizeClaudeTurnTokenUsage(
     0;
 
   if (!hasKnownUsage || (result?.subtype !== "success" && !hasPositiveUsage)) {
-    const modelForCost =
-      observed.rootModels && observed.rootModels.size > 0 ? [...observed.rootModels][0] : undefined;
-    const cost = estimateTurnCostFromCurrentRates({
-      model: modelForCost,
-      inputTokens,
-      cachedInputTokens,
-      cacheCreationTokens,
-      outputTokens: rawOutputTokens,
-    });
     return {
       usageStatus: "unavailable",
       usageScope: "main_agent",
       hasSubagents,
       ...observedFields,
-      ...(cost.costUsd !== null
-        ? {
-            estimatedCostUsd: cost.costUsd,
-            costSource: cost.source,
-            ...(cost.model ? { pricingModel: cost.model } : {}),
-            ...(cost.pricingVersion ? { pricingVersion: cost.pricingVersion } : {}),
-          }
-        : {
-            costSource: "unpriced" as const,
-            ...(cost.model ? { pricingModel: cost.model } : {}),
-            ...(cost.pricingVersion ? { pricingVersion: cost.pricingVersion } : {}),
-          }),
+      costSource: "unpriced" as const,
     };
   }
 

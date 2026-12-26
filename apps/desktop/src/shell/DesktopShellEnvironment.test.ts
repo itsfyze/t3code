@@ -25,6 +25,9 @@ import * as DesktopShellEnvironment from "./DesktopShellEnvironment.ts";
 
 vi.mock("node:os", { spy: true });
 
+const TEST_TEMP_DIRECTORY = NodeOS.tmpdir();
+let nextTestStateDirectory = 0;
+
 const textEncoder = new TextEncoder();
 const cacheCodec = Schema.fromJsonString(
   Schema.Struct({
@@ -126,7 +129,10 @@ function runShellEnvironment(input: {
     DesktopEnvironment.DesktopEnvironment,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const stateDir = input.stateDir ?? (yield* fs.makeTempDirectoryScoped());
+      const stateDir =
+        input.stateDir ??
+        `${TEST_TEMP_DIRECTORY}/t3-desktop-shell-test-${++nextTestStateDirectory}`;
+      if (input.stateDir === undefined) yield* fs.makeDirectory(stateDir, { recursive: true });
       return DesktopEnvironment.DesktopEnvironment.of({
         platform: input.platform,
         stateDir,
@@ -811,6 +817,7 @@ describe("DesktopShellEnvironment", () => {
                 PATH: "C:\\Profile\\Node;C:\\Windows\\System32",
                 FNM_DIR: "C:\\Users\\testuser\\AppData\\Roaming\\fnm",
                 FNM_MULTISHELL_PATH: "C:\\Users\\testuser\\AppData\\Local\\fnm_multishells\\123",
+                T3CODE_RELEASE_REPOSITORY: "itsfyze/t3code",
               })
             : envOutput({ PATH: 'C:\\Custom\\Bin;C:";C:\\Windows\\System32' });
         },
@@ -834,6 +841,7 @@ describe("DesktopShellEnvironment", () => {
         ].join(";"),
       );
       assert.equal(env.FNM_DIR, "C:\\Users\\testuser\\AppData\\Roaming\\fnm");
+      assert.equal(env.T3CODE_RELEASE_REPOSITORY, "itsfyze/t3code");
       assert.equal(
         env.FNM_MULTISHELL_PATH,
         "C:\\Users\\testuser\\AppData\\Local\\fnm_multishells\\123",

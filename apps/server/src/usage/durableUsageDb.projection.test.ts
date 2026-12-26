@@ -64,8 +64,11 @@ describe("durableUsageDb projection-backed fixture", () => {
       // Real runtime events/projections for thread creation.
       yield* mkThread("thread-normal", "approval-required");
       yield* mkThread("thread-persistent", "approval-required");
-      // Mark one thread as persistent mode in projection (runtime mode classification).
-      yield* sql`UPDATE orchestration_v2_projection_threads SET runtime_mode = ${"persistent"}, payload_json = json_set(payload_json, '$.runtimeMode', ${"persistent"}) WHERE thread_id = ${"thread-persistent"}`;
+      yield* mkThread("thread-native-goal", "full-access");
+      yield* sql`
+        INSERT INTO persistent_mode_sessions (thread_id, status, enabled, payload_json, updated_at)
+        VALUES (${"thread-persistent"}, ${"running"}, 1, ${JSON.stringify({ persistenceSessionId: "session-persistent-fixture" })}, ${nowIso})
+      `;
 
       // Provider thread setup rows (schema-backed).
       yield* sql`
@@ -77,6 +80,11 @@ describe("durableUsageDb projection-backed fixture", () => {
         INSERT INTO orchestration_v2_projection_provider_threads
           (provider_thread_id, thread_id, provider, status, updated_at, payload_json)
         VALUES (${"pth-2"}, ${"thread-persistent"}, ${"codex"}, ${"running"}, ${nowIso}, ${JSON.stringify({ providerInstanceId: "acc-1" })})
+      `;
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_provider_threads
+          (provider_thread_id, thread_id, provider, status, updated_at, payload_json)
+        VALUES (${"pth-3"}, ${"thread-native-goal"}, ${"codex"}, ${"running"}, ${nowIso}, ${JSON.stringify({ providerInstanceId: "acc-1" })})
       `;
 
       // Real runtime event projection for provider turns (token usage/cost).
@@ -105,10 +113,10 @@ describe("durableUsageDb projection-backed fixture", () => {
             startedAt: now,
             completedAt: now,
             tokenUsage: {
-              usedTokens: input + output,
-              inputTokens: input,
-              outputTokens: output,
-              estimatedCostUsd: cost,
+              usedTokens: 9999,
+              inputTokens: 9999,
+              outputTokens: 0,
+              estimatedCostUsd: 99,
               costSource: "priced",
               pricingVersion: "fixture-v1",
               updatedAt: nowIso,
@@ -129,20 +137,73 @@ describe("durableUsageDb projection-backed fixture", () => {
 
       yield* mkTurn("thread-normal", "pth-1", "turn-normal", 100, 50, 0.01, 0.009);
       yield* mkTurn("thread-persistent", "pth-2", "turn-persistent", 200, 100, 0.02, null);
+      yield* mkTurn("thread-native-goal", "pth-3", "turn-native-goal", 300, 150, 0.03, null);
+
+      const linkTurnToMessage = (
+        turnId: string,
+        threadId: string,
+        runId: string,
+        attemptId: string,
+        messageId: string,
+        text: string,
+      ) =>
+        Effect.gen(function* () {
+          yield* sql`
+          INSERT INTO orchestration_v2_projection_messages
+            (message_id, thread_id, run_id, node_id, role, streaming, created_at, updated_at, payload_json)
+          VALUES (${messageId}, ${threadId}, ${runId}, NULL, ${"user"}, 0, ${nowIso}, ${nowIso}, ${JSON.stringify({ id: messageId, role: "user", text })})
+        `;
+          yield* sql`
+          INSERT INTO orchestration_v2_projection_runs
+            (run_id, thread_id, ordinal, provider, provider_thread_id, status, requested_at, completed_at, payload_json)
+          VALUES (${runId}, ${threadId}, 1, ${"codex"}, NULL, ${"completed"}, ${nowIso}, ${nowIso}, ${JSON.stringify({ userMessageId: messageId })})
+        `;
+          yield* sql`
+          INSERT INTO orchestration_v2_projection_run_attempts
+            (attempt_id, thread_id, run_id, attempt_ordinal, root_node_id, provider, provider_thread_id, provider_turn_id, status, payload_json)
+          VALUES (${attemptId}, ${threadId}, ${runId}, 1, ${"node-1"}, ${"codex"}, ${"pth-1"}, ${turnId}, ${"completed"}, ${JSON.stringify({ id: attemptId, runId })})
+        `;
+          yield* sql`UPDATE orchestration_v2_projection_provider_turns SET run_attempt_id = ${attemptId} WHERE provider_turn_id = ${turnId}`;
+        });
+      yield* linkTurnToMessage(
+        "turn-normal",
+        "thread-normal",
+        "run-normal",
+        "attempt-normal",
+        "message-normal",
+        "hello",
+      );
+      yield* linkTurnToMessage(
+        "turn-persistent",
+        "thread-persistent",
+        "run-persistent",
+        "attempt-persistent",
+        "message:persistent-continue:thread-persistent:fixture",
+        "continue objective",
+      );
+      yield* linkTurnToMessage(
+        "turn-native-goal",
+        "thread-native-goal",
+        "run-native-goal",
+        "attempt-native-goal",
+        "message:persistent-continue:thread-native-goal:fixture",
+        "/goal finish objective",
+      );
 
       const rows = yield* sql<{
         c: number;
       }>`SELECT COUNT(*) as c FROM orchestration_v2_projection_provider_turns`;
-      expect(Number(rows[0]?.c ?? 0)).toBe(2);
+      expect(Number(rows[0]?.c ?? 0)).toBe(3);
 
       const all = yield* readDurableInferenceAccounting({
         timeZone: "UTC",
         nowMs: Date.parse("2026-12-23T12:00:00.000Z"),
       });
-      expect(all.windows.allTime.totals.totalTokens).toBe(450);
+      expect(all.windows.allTime.totals.totalTokens).toBe(900);
       expect(all.windows.allTime.persistentMode.normal.totalTokens).toBe(150);
       expect(all.windows.allTime.persistentMode.persistent.totalTokens).toBe(300);
-      expect(all.dataCompleteness.pricingSnapshotRecords).toBe(2);
+      expect(all.windows.allTime.persistentMode.nativeGoal.totalTokens).toBe(450);
+      expect(all.dataCompleteness.pricingSnapshotRecords).toBe(3);
       expect(all.dataCompleteness.recordsWithActualReportedCost).toBeGreaterThanOrEqual(0); // field presence depends on projection normalization
 
       const persistentOnly = yield* readDurableInferenceAccounting({
@@ -152,6 +213,11 @@ describe("durableUsageDb projection-backed fixture", () => {
       });
       expect(persistentOnly.windows.allTime.totals.totalTokens).toBe(300);
       expect(persistentOnly.windows.allTime.byConversation[0]?.key).toBe("thread-persistent");
+      const localDay = yield* readDurableInferenceAccounting({
+        timeZone: "America/Los_Angeles",
+        nowMs: Date.parse("2026-12-23T04:00:00.000Z"),
+      });
+      expect(localDay.windows.today.totals.totalTokens).toBe(900);
     }).pipe(Effect.provide(layer)),
   );
 });

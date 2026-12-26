@@ -935,6 +935,27 @@ describe("V2 session presentation", () => {
       ],
     });
     expect(entries.flatMap((e) => (e.kind === "message" ? [e.message.text] : []))).toEqual([text]);
+
+    const inlineAndOpenFence = [
+      "Inline `literal <persistence_status>DONE</persistence_status>` stays visible.",
+      "```xml",
+      "<persistence_status>CONTINUE</persistence_status>",
+    ].join("\n");
+    const openFenceEntries = deriveTimelineEntriesFromVisibleTurnItems({
+      optimisticMessages: [],
+      visibleTurnItems: [
+        {
+          position: 0,
+          visibility: "local" as const,
+          sourceThreadId: threadId,
+          sourceItemId: assistant.id,
+          item: { ...assistant, text: inlineAndOpenFence, streaming: true, status: "running" },
+        },
+      ],
+    });
+    expect(openFenceEntries.flatMap((e) => (e.kind === "message" ? [e.message.text] : []))).toEqual(
+      [inlineAndOpenFence],
+    );
   });
 
   it("hides continuation messages by id/meta and keeps them hidden in optimistic/replay", () => {

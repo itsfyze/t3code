@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -66,7 +67,7 @@ type EnvironmentSyncServiceApi = {
     persistentModeAccentColor: string;
   }) => Effect.Effect<EnvironmentSyncStatus, ServerSettingsError>;
   bumpPrimaryRevision: Effect.Effect<EnvironmentSyncStatus, ServerSettingsError>;
-  startBackground: Effect.Effect<void>;
+  startBackground: Effect.Effect<void, never, Scope.Scope>;
 };
 
 const make = Effect.gen(function* () {
@@ -85,6 +86,7 @@ const make = Effect.gen(function* () {
 
   const buildManifest = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings;
+    const issuedAt = DateTime.formatIso(yield* DateTime.now);
     const syncGroupId = state.syncGroupId ?? state.environmentId;
     const primaryEnvironmentId = state.primaryEnvironmentId ?? state.environmentId;
     const revision =
@@ -96,6 +98,7 @@ const make = Effect.gen(function* () {
       syncGroupId,
       revision,
       primaryEnvironmentId,
+      issuedAt,
       appearance: state.appearance,
     });
   });
@@ -138,6 +141,13 @@ const make = Effect.gen(function* () {
       appearance: state.appearance,
       providerStatuses: providerStatusesFromSettings(settings),
     } satisfies EnvironmentSyncStatus;
+  });
+
+  // Public manifest reads first refresh the primary revision so changed content is never
+  // published under the revision of an already accepted manifest.
+  const getManifest = Effect.gen(function* () {
+    yield* getStatus;
+    return yield* buildManifest;
   });
 
   const setRole = Effect.fn("EnvironmentSyncService.setRole")(function* (input: {
@@ -198,12 +208,9 @@ const make = Effect.gen(function* () {
     const apply = Effect.gen(function* () {
       const patch: any = {};
       const ps = manifest.portable?.serverSettings ?? {};
-      if (ps.keybindings !== undefined) patch.keybindings = ps.keybindings;
-      if (ps.editor !== undefined) patch.editor = ps.editor;
-      if (ps.defaultModelByProvider !== undefined)
-        patch.defaultModelByProvider = ps.defaultModelByProvider;
-      if (ps.interactionMode !== undefined) patch.interactionMode = ps.interactionMode;
-      if (ps.notificationSounds !== undefined) patch.notificationSounds = ps.notificationSounds;
+      if (ps.responseStreamingMode !== undefined)
+        patch.responseStreamingMode = ps.responseStreamingMode;
+      if (ps.agentFeedback !== undefined) patch.agentFeedback = ps.agentFeedback;
       if (Object.keys(patch).length > 0) {
         yield* serverSettings.updateSettings(patch as any);
       }
@@ -233,11 +240,8 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           yield* serverSettings
             .updateSettings({
-              keybindings: (previous as any).keybindings,
-              editor: (previous as any).editor,
-              defaultModelByProvider: (previous as any).defaultModelByProvider,
-              interactionMode: (previous as any).interactionMode,
-              notificationSounds: (previous as any).notificationSounds,
+              responseStreamingMode: previous.responseStreamingMode,
+              agentFeedback: previous.agentFeedback,
             } as any)
             .pipe(Effect.ignore);
           state.lastSyncError = error.message;
@@ -321,7 +325,7 @@ const make = Effect.gen(function* () {
   });
 
   // Backend-managed sync tick (UI-independent): periodic drift restore / primary refresh / optional pull.
-  const startBackground: Effect.Effect<void> = Effect.forkDetach(
+  const startBackground: Effect.Effect<void, never, Scope.Scope> = Effect.forkScoped(
     Effect.forever(
       Effect.gen(function* () {
         yield* tickBackground.pipe(Effect.ignore);
@@ -332,7 +336,7 @@ const make = Effect.gen(function* () {
 
   return {
     getStatus,
-    buildManifest,
+    buildManifest: getManifest,
     setRole,
     applyManifest,
     setAutoSync,

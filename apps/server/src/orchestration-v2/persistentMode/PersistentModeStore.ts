@@ -179,7 +179,54 @@ export const layer = Layer.effect(
         environmentId: null,
         updatedAt: session.updatedAt,
       }).pipe(Effect.orElseSucceed(() => "{}"));
-      yield* sql`
+      const activeElapsedMs = Math.max(0, Math.floor(session.activeElapsedMs ?? 0));
+      const continuationsCount = Math.max(0, Math.floor(session.iteration ?? 0));
+      const retriesCount = Math.max(0, Math.floor(session.consecutiveFailures ?? 0));
+      const recoveryAttempts = Math.max(0, Math.floor(session.recoveryAttempts ?? 0));
+      yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const previous = yield* sql<{
+              updated_at: string | null;
+              active_elapsed_ms: number | null;
+              continuations_count: number | null;
+              retries_count: number | null;
+              recovery_attempts: number | null;
+            }>`
+          SELECT updated_at, active_elapsed_ms, continuations_count, retries_count, recovery_attempts
+          FROM persistent_mode_session_stats WHERE session_id = ${sessionId} LIMIT 1
+        `;
+            const previousRow = previous[0];
+            if (previousRow?.updated_at) {
+              yield* sql`
+            INSERT INTO persistent_mode_activity_snapshots
+              (session_id, observed_at, active_elapsed_ms, continuations_count, retries_count, recovery_attempts)
+            VALUES (
+              ${sessionId}, ${previousRow.updated_at}, ${Math.max(0, Number(previousRow.active_elapsed_ms ?? 0))},
+              ${Math.max(0, Number(previousRow.continuations_count ?? 0))},
+              ${Math.max(0, Number(previousRow.retries_count ?? 0))},
+              ${Math.max(0, Number(previousRow.recovery_attempts ?? 0))}
+            )
+            ON CONFLICT(session_id, observed_at) DO UPDATE SET
+              active_elapsed_ms = MAX(active_elapsed_ms, excluded.active_elapsed_ms),
+              continuations_count = MAX(continuations_count, excluded.continuations_count),
+              retries_count = MAX(retries_count, excluded.retries_count),
+              recovery_attempts = MAX(recovery_attempts, excluded.recovery_attempts)
+          `;
+            }
+            yield* sql`
+          INSERT INTO persistent_mode_activity_snapshots
+            (session_id, observed_at, active_elapsed_ms, continuations_count, retries_count, recovery_attempts)
+          VALUES (${sessionId}, ${session.updatedAt}, ${activeElapsedMs}, ${continuationsCount}, ${retriesCount}, ${recoveryAttempts})
+          ON CONFLICT(session_id, observed_at) DO UPDATE SET
+            active_elapsed_ms = MAX(active_elapsed_ms, excluded.active_elapsed_ms),
+            continuations_count = MAX(continuations_count, excluded.continuations_count),
+            retries_count = MAX(retries_count, excluded.retries_count),
+            recovery_attempts = MAX(recovery_attempts, excluded.recovery_attempts)
+        `;
+          }).pipe(
+            Effect.flatMap(
+              () => sql`
         INSERT INTO persistent_mode_session_stats (
           session_id, thread_id, status, objective, started_at, ended_at, active_elapsed_ms,
           continuations_count, retries_count, recovery_attempts,
@@ -188,8 +235,8 @@ export const layer = Layer.effect(
           provider_name, account_key, model, environment_id, updated_at, payload_json
         ) VALUES (
           ${sessionId}, ${session.threadId}, ${session.status}, ${session.objective ?? ""},
-          ${session.wallClockStartedAt ?? null}, ${session.completedAt ?? null}, ${Math.max(0, Math.floor(session.activeElapsedMs ?? 0))},
-          ${Math.max(0, Math.floor(session.iteration ?? 0))}, ${Math.max(0, Math.floor(session.consecutiveFailures ?? 0))}, ${Math.max(0, Math.floor(session.recoveryAttempts ?? 0))},
+          ${session.wallClockStartedAt ?? null}, ${session.completedAt ?? null}, ${activeElapsedMs},
+          ${continuationsCount}, ${retriesCount}, ${recoveryAttempts},
           NULL, NULL, NULL, NULL,
           NULL, NULL,
           ${session.providerCompatibility?.driver ?? null}, ${session.modelSelection?.instanceId ?? null}, ${session.modelSelection?.model ?? null}, NULL, ${session.updatedAt}, ${payload}
@@ -210,19 +257,24 @@ export const layer = Layer.effect(
           environment_id = COALESCE(excluded.environment_id, persistent_mode_session_stats.environment_id),
           updated_at = excluded.updated_at,
           payload_json = excluded.payload_json
-      `.pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("persistent-mode.store.upsert-stats-failed", {
-            threadId: session.threadId,
-            sessionId,
-            cause,
-          }),
-        ),
-      );
+        `,
+            ),
+          ),
+        )
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("persistent-mode.store.upsert-stats-failed", {
+              threadId: session.threadId,
+              sessionId,
+              cause,
+            }),
+          ),
+        );
     });
 
     const listStats: PersistentModeStore["Service"]["listStats"] = () =>
-      (sql<Record<string, unknown>>`
+      (
+        sql<Record<string, unknown>>`
         SELECT session_id, thread_id, status, objective, started_at, ended_at, active_elapsed_ms,
                continuations_count, retries_count, recovery_attempts,
                token_input, token_output, token_cached, token_reasoning,
@@ -230,7 +282,8 @@ export const layer = Layer.effect(
                provider_name, account_key, model, environment_id, updated_at
         FROM persistent_mode_session_stats
         ORDER BY updated_at DESC
-      ` as unknown as Effect.Effect<ReadonlyArray<Record<string, unknown>>>).pipe(
+      ` as unknown as Effect.Effect<ReadonlyArray<Record<string, unknown>>>
+      ).pipe(
         Effect.map((rows) =>
           rows.map((row) => ({
             sessionId: String(row.session_id),
@@ -247,8 +300,10 @@ export const layer = Layer.effect(
             tokenOutput: row.token_output == null ? null : Number(row.token_output),
             tokenCached: row.token_cached == null ? null : Number(row.token_cached),
             tokenReasoning: row.token_reasoning == null ? null : Number(row.token_reasoning),
-            estimatedCostUsd: row.estimated_cost_usd == null ? null : Number(row.estimated_cost_usd),
-            actualReportedCostUsd: row.actual_reported_cost_usd == null ? null : Number(row.actual_reported_cost_usd),
+            estimatedCostUsd:
+              row.estimated_cost_usd == null ? null : Number(row.estimated_cost_usd),
+            actualReportedCostUsd:
+              row.actual_reported_cost_usd == null ? null : Number(row.actual_reported_cost_usd),
             providerName: row.provider_name == null ? null : String(row.provider_name),
             accountKey: row.account_key == null ? null : String(row.account_key),
             model: row.model == null ? null : String(row.model),
@@ -263,6 +318,14 @@ export const layer = Layer.effect(
         ),
       );
 
-    return PersistentModeStore.of({ get, upsert, remove, listActive, listAll, upsertStats, listStats });
+    return PersistentModeStore.of({
+      get,
+      upsert,
+      remove,
+      listActive,
+      listAll,
+      upsertStats,
+      listStats,
+    });
   }),
 );

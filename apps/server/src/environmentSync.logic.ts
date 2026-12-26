@@ -1,10 +1,7 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- checksum validation is a synchronous pure helper.
 import * as NodeCrypto from "node:crypto";
 
-import type {
-  EnvironmentSyncManifest,
-  EnvironmentSyncProviderStatus,
-} from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
+import type { EnvironmentSyncManifest, EnvironmentSyncProviderStatus } from "@t3tools/contracts";
 
 export type SyncState = {
   environmentId: string;
@@ -64,14 +61,29 @@ export function checksumFor(value: unknown): string {
     .digest("hex");
 }
 
-export function portableServerSettings(settings: any) {
+export function portableServerSettings(settings: unknown) {
   // Only genuinely portable settings. Never sync workspaces/project paths/machine-specific metadata.
+  const source =
+    typeof settings === "object" && settings !== null ? (settings as Record<string, unknown>) : {};
+  const responseStreamingValue = source["responseStreamingMode"];
+  const responseStreamingMode: "turn" | "paragraph" | undefined =
+    responseStreamingValue === "turn"
+      ? "turn"
+      : responseStreamingValue === "paragraph"
+        ? "paragraph"
+        : undefined;
+  const feedback = source["agentFeedback"];
+  const rawFeedbackMode =
+    typeof feedback === "object" && feedback !== null
+      ? (feedback as Record<string, unknown>)["mode"]
+      : undefined;
+  const feedbackMode: "off" | "on-request" | "auto" | undefined =
+    rawFeedbackMode === "off" || rawFeedbackMode === "on-request" || rawFeedbackMode === "auto"
+      ? rawFeedbackMode
+      : undefined;
   return {
-    keybindings: settings?.keybindings ?? undefined,
-    editor: settings?.editor ?? undefined,
-    defaultModelByProvider: settings?.defaultModelByProvider ?? undefined,
-    interactionMode: settings?.interactionMode ?? undefined,
-    notificationSounds: settings?.notificationSounds ?? undefined,
+    ...(responseStreamingMode === undefined ? {} : { responseStreamingMode }),
+    ...(feedbackMode === undefined ? {} : { agentFeedback: { mode: feedbackMode } }),
   };
 }
 
@@ -122,7 +134,7 @@ export function buildManifestFromSettings(args: {
   syncGroupId: string;
   revision: number;
   primaryEnvironmentId: string;
-  issuedAt?: string;
+  issuedAt: string;
   appearance?: { persistentModeAccentColor: string };
 }): EnvironmentSyncManifest {
   const portable = {
@@ -142,7 +154,7 @@ export function buildManifestFromSettings(args: {
     schemaVersion: 1 as const,
     syncGroupId: args.syncGroupId,
     revision: args.revision,
-    issuedAt: args.issuedAt ?? DateTime.formatIso(DateTime.makeUnsafe(Date.now())),
+    issuedAt: args.issuedAt,
     primaryEnvironmentId: args.primaryEnvironmentId,
     portable,
   };
@@ -178,6 +190,12 @@ export function validateManifestForState(
   if (manifest.checksum !== expected && manifest.checksum !== legacy)
     return "Manifest checksum is invalid.";
   if (manifest.revision < state.revision) return "Ignored stale manifest revision.";
+  if (
+    state.lastAppliedManifest &&
+    manifest.revision === state.lastAppliedManifest.revision &&
+    manifest.checksum !== state.lastAppliedManifest.checksum
+  )
+    return "Manifest content changed without a revision advance.";
   if (!manifest.primaryEnvironmentId || !manifest.syncGroupId)
     return "Manifest is missing sync identity.";
   return null;

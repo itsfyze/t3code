@@ -2,6 +2,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { PersistentModeDashboardStats, PersistentModeStatsWindow } from "@t3tools/contracts";
+import { makeUsageDayFormatter } from "./usageAggregation.ts";
 
 type StatsRow = {
   session_id: string;
@@ -33,18 +34,16 @@ function emptyWindow(): PersistentModeStatsWindow {
   };
 }
 
-function isInWindow(updatedAt: string | null, startedAt: string | null, nowMs: number, windowMs: number): boolean {
-  const ts = Date.parse(updatedAt ?? startedAt ?? "");
+function isInWindow(startedAt: string | null, nowMs: number, windowMs: number): boolean {
+  const ts = Date.parse(startedAt ?? "");
   if (!Number.isFinite(ts)) return false;
   return ts >= nowMs - windowMs;
 }
 
-function isToday(ts: string | null, nowMs: number, timeZone: string): boolean {
-  if (!ts) return false;
-  const ms = Date.parse(ts);
-  if (!Number.isFinite(ms)) return false;
-  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-  return fmt.format(ms) === fmt.format(nowMs);
+function dayOrdinal(day: string | null): number | null {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const [year, month, date] = day.split("-").map(Number);
+  return Math.floor(Date.UTC(year!, month! - 1, date!) / 86_400_000);
 }
 
 function addToWindow(win: PersistentModeStatsWindow, row: StatsRow): PersistentModeStatsWindow {
@@ -62,7 +61,8 @@ function addToWindow(win: PersistentModeStatsWindow, row: StatsRow): PersistentM
     retryCount: win.retryCount + Math.max(0, Number(row.retries_count ?? 0)),
     recoveryCount: win.recoveryCount + Math.max(0, Number(row.recovery_attempts ?? 0)),
     averageSessionMs: null,
-    longestSessionMs: win.longestSessionMs == null ? activeMs : Math.max(win.longestSessionMs, activeMs),
+    longestSessionMs:
+      win.longestSessionMs == null ? activeMs : Math.max(win.longestSessionMs, activeMs),
   };
 }
 
@@ -74,18 +74,21 @@ function finalizeWindow(win: PersistentModeStatsWindow): PersistentModeStatsWind
   };
 }
 
-export const readPersistentModeDashboardStats = Effect.fn("readPersistentModeDashboardStats")(function* (input: { timeZone: string }) {
+export const readPersistentModeDashboardStats = Effect.fn("readPersistentModeDashboardStats")(
+  function* (input: { timeZone: string }) {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* (sql<StatsRow>`
+    const rows = yield* (
+      sql<StatsRow>`
       SELECT session_id, thread_id, status, started_at, ended_at, active_elapsed_ms,
              continuations_count, retries_count, recovery_attempts, updated_at
       FROM persistent_mode_session_stats
       ORDER BY updated_at DESC
-    ` as unknown as Effect.Effect<ReadonlyArray<StatsRow>>).pipe(
-      Effect.catchCause(() => Effect.succeed([] as ReadonlyArray<StatsRow>)),
-    );
+    ` as unknown as Effect.Effect<ReadonlyArray<StatsRow>>
+    ).pipe(Effect.catchCause(() => Effect.succeed([] as ReadonlyArray<StatsRow>)));
 
     const nowMs = Number(yield* Clock.currentTimeMillis);
+    const toDay = makeUsageDayFormatter(input.timeZone);
+    const todayOrdinal = dayOrdinal(toDay(nowMs));
     let today = emptyWindow();
     let last7 = emptyWindow();
     let last30 = emptyWindow();
@@ -93,18 +96,87 @@ export const readPersistentModeDashboardStats = Effect.fn("readPersistentModeDas
 
     for (const row of rows) {
       all = addToWindow(all, row);
-      if (isToday(row.updated_at ?? row.started_at, nowMs, input.timeZone)) today = addToWindow(today, row);
-      if (isInWindow(row.updated_at, row.started_at, nowMs, 7 * 24 * 60 * 60 * 1000)) last7 = addToWindow(last7, row);
-      if (isInWindow(row.updated_at, row.started_at, nowMs, 30 * 24 * 60 * 60 * 1000)) last30 = addToWindow(last30, row);
+      if (isInWindow(row.started_at, nowMs, 7 * 24 * 60 * 60 * 1000))
+        last7 = addToWindow(last7, { ...row, active_elapsed_ms: 0 });
+      if (isInWindow(row.started_at, nowMs, 30 * 24 * 60 * 60 * 1000))
+        last30 = addToWindow(last30, { ...row, active_elapsed_ms: 0 });
+      const startDay = dayOrdinal(toDay(Date.parse(row.started_at ?? "")));
+      if (todayOrdinal !== null && startDay === todayOrdinal)
+        today = addToWindow(today, { ...row, active_elapsed_ms: 0 });
     }
 
-    const allFinal = finalizeWindow(all);
+    const snapshots = yield* (
+      sql<{
+        session_id: string;
+        observed_at: string;
+        active_elapsed_ms: number | null;
+      }>`
+      SELECT session_id, observed_at, active_elapsed_ms
+      FROM persistent_mode_activity_snapshots
+      ORDER BY session_id, observed_at
+    ` as unknown as Effect.Effect<
+        ReadonlyArray<{
+          session_id: string;
+          observed_at: string;
+          active_elapsed_ms: number | null;
+        }>
+      >
+    ).pipe(Effect.catchCause(() => Effect.succeed([])));
+    const previousBySession = new Map<string, number>();
+    const deltaByWindow = {
+      today: new Map<string, number>(),
+      last7: new Map<string, number>(),
+      last30: new Map<string, number>(),
+      all: new Map<string, number>(),
+    };
+    for (const snapshot of snapshots) {
+      const active = Math.max(0, Number(snapshot.active_elapsed_ms ?? 0));
+      const previous = previousBySession.get(snapshot.session_id) ?? 0;
+      const delta = Math.max(0, active - previous);
+      previousBySession.set(snapshot.session_id, Math.max(previous, active));
+      const ordinal = dayOrdinal(toDay(Date.parse(snapshot.observed_at)));
+      if (ordinal === null || todayOrdinal === null) continue;
+      deltaByWindow.all.set(
+        snapshot.session_id,
+        (deltaByWindow.all.get(snapshot.session_id) ?? 0) + delta,
+      );
+      if (ordinal === todayOrdinal)
+        deltaByWindow.today.set(
+          snapshot.session_id,
+          (deltaByWindow.today.get(snapshot.session_id) ?? 0) + delta,
+        );
+      if (ordinal >= todayOrdinal - 6 && ordinal <= todayOrdinal)
+        deltaByWindow.last7.set(
+          snapshot.session_id,
+          (deltaByWindow.last7.get(snapshot.session_id) ?? 0) + delta,
+        );
+      if (ordinal >= todayOrdinal - 29 && ordinal <= todayOrdinal)
+        deltaByWindow.last30.set(
+          snapshot.session_id,
+          (deltaByWindow.last30.get(snapshot.session_id) ?? 0) + delta,
+        );
+    }
+    for (const row of rows) {
+      if (!deltaByWindow.all.has(row.session_id))
+        deltaByWindow.all.set(row.session_id, Math.max(0, Number(row.active_elapsed_ms ?? 0)));
+    }
+    const applyActivity = (win: PersistentModeStatsWindow, values: Map<string, number>) => {
+      const perSession = [...values.values()];
+      const activeMs = perSession.reduce((total, value) => total + value, 0);
+      const longestSessionMs =
+        perSession.length > 0
+          ? perSession.reduce((longest, value) => Math.max(longest, value), 0)
+          : null;
+      return finalizeWindow({ ...win, activeMs, longestSessionMs });
+    };
+
+    const allFinal = applyActivity(all, deltaByWindow.all);
     return {
       source: "persistent_mode_session_stats",
       windows: {
-        today: finalizeWindow(today),
-        last7Days: finalizeWindow(last7),
-        last30Days: finalizeWindow(last30),
+        today: applyActivity(today, deltaByWindow.today),
+        last7Days: applyActivity(last7, deltaByWindow.last7),
+        last30Days: applyActivity(last30, deltaByWindow.last30),
         allTime: allFinal,
       },
       totals: {
@@ -116,4 +188,5 @@ export const readPersistentModeDashboardStats = Effect.fn("readPersistentModeDas
         unavailableTokenCostAttribution: true,
       },
     } satisfies PersistentModeDashboardStats;
-});
+  },
+);

@@ -8,6 +8,7 @@ import {
   normalizeTurnUsageRecord,
   type DurableInferenceUsageRecord,
 } from "./durableUsageAccounting.ts";
+import { makeUsageDayFormatter } from "./usageAggregation.ts";
 
 type ProviderTurnUsageRow = {
   readonly provider_turn_id: string;
@@ -18,7 +19,9 @@ type ProviderTurnUsageRow = {
   readonly payload_json: string;
   readonly provider_name: string | null;
   readonly provider_instance_id: string | null;
-  readonly runtime_mode: string | null;
+  readonly persistent_mode_session_id: string | null;
+  readonly user_message_id: string | null;
+  readonly user_message_text: string | null;
 };
 
 function parsePayload(payloadJson: string): Record<string, unknown> | null {
@@ -43,18 +46,10 @@ function recordTimestamp(record: DurableInferenceUsageRecord): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-function startOfUtcDayMs(nowMs: number): number {
-  return Math.floor(nowMs / 86_400_000) * 86_400_000;
-}
-
-function withinWindow(
-  record: DurableInferenceUsageRecord,
-  startMs: number,
-  endMs: number,
-): boolean {
-  const ts = recordTimestamp(record);
-  if (ts === null) return false;
-  return ts >= startMs && ts <= endMs;
+function dayOrdinal(day: string | null): number | null {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const [year, month, date] = day.split("-").map(Number);
+  return Math.floor(Date.UTC(year!, month! - 1, date!) / 86_400_000);
 }
 
 function makeWindow(records: ReadonlyArray<DurableInferenceUsageRecord>) {
@@ -86,18 +81,10 @@ function makeWindow(records: ReadonlyArray<DurableInferenceUsageRecord>) {
       .sort((a, b) => b.estimatedCostUsd - a.estimatedCostUsd || b.totalTokens - a.totalTokens);
   };
 
-  const classifyExecutionMode = (
-    runtimeMode: string | null,
-  ): "normal" | "persistent" | "native-goal" | "unknown" => {
-    if (runtimeMode === "persistent") return "persistent";
-    if (runtimeMode === "approval-required" || runtimeMode === "full-access") return "normal";
-    if (runtimeMode === "native-goal") return "native-goal";
-    return "unknown";
-  };
-  const persistent = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "persistent");
-  const normal = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "normal");
-  const nativeGoal = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "native-goal");
-  const unknown = records.filter((r) => classifyExecutionMode(r.runtimeMode) === "unknown");
+  const persistent = records.filter((r) => r.executionMode === "persistent");
+  const normal = records.filter((r) => r.executionMode === "normal");
+  const nativeGoal = records.filter((r) => r.executionMode === "native-goal");
+  const unknown = records.filter((r) => r.executionMode === "unknown");
 
   return {
     totals: toTotals(records),
@@ -133,19 +120,27 @@ export const readDurableInferenceAccounting = Effect.fn(
       pt.payload_json,
       pth.provider AS provider_name,
       json_extract(pth.payload_json, '$.providerInstanceId') AS provider_instance_id,
-      json_extract(t.payload_json, '$.runtimeMode') AS runtime_mode
+      json_extract(pms.payload_json, '$.persistenceSessionId') AS persistent_mode_session_id,
+      json_extract(r.payload_json, '$.userMessageId') AS user_message_id,
+      json_extract(m.payload_json, '$.text') AS user_message_text
     FROM orchestration_v2_projection_provider_turns pt
     LEFT JOIN orchestration_v2_projection_provider_threads pth
       ON pth.provider_thread_id = pt.provider_thread_id
-    LEFT JOIN orchestration_v2_projection_threads t
-      ON t.thread_id = pt.thread_id
-    WHERE json_extract(pt.payload_json, '$.tokenUsage') IS NOT NULL
+    LEFT JOIN persistent_mode_sessions pms
+      ON pms.thread_id = pt.thread_id
+    LEFT JOIN orchestration_v2_projection_run_attempts a
+      ON a.attempt_id = pt.run_attempt_id
+    LEFT JOIN orchestration_v2_projection_runs r
+      ON r.run_id = a.run_id
+    LEFT JOIN orchestration_v2_projection_messages m
+      ON m.message_id = json_extract(r.payload_json, '$.userMessageId')
+    WHERE json_extract(pt.payload_json, '$.turnTokenUsage') IS NOT NULL
   `;
 
   const records: DurableInferenceUsageRecord[] = [];
   for (const row of rows) {
     const payload = parsePayload(row.payload_json);
-    const tokenUsage = payload?.["tokenUsage"] as Record<string, unknown> | undefined;
+    const tokenUsage = payload?.["turnTokenUsage"] as Record<string, unknown> | undefined;
     if (!tokenUsage || typeof tokenUsage !== "object") continue;
     const usage = tokenUsage as unknown as import("@t3tools/contracts").TurnTokenUsage;
     const model =
@@ -156,7 +151,19 @@ export const readDurableInferenceAccounting = Effect.fn(
       asString((usage as unknown as { updatedAt?: unknown }).updatedAt) ??
       asString(row.completed_at) ??
       asString(row.started_at);
-    const runtimeMode = asString(row.runtime_mode);
+    const messageId = asString(row.user_message_id);
+    const messageText = asString(row.user_message_text)?.trimStart() ?? "";
+    const isInternalPersistent = messageId?.startsWith("message:persistent-continue:") === true;
+    const isGoalMessage = /^\/goal(?:\s|$)/.test(messageText);
+    const executionMode: DurableInferenceUsageRecord["executionMode"] = isInternalPersistent
+      ? isGoalMessage
+        ? "native-goal"
+        : "persistent"
+      : isGoalMessage
+        ? "native-goal"
+        : messageId
+          ? "normal"
+          : "unknown";
     const record = normalizeTurnUsageRecord({
       inferenceId: row.provider_turn_id,
       threadId: row.thread_id,
@@ -165,35 +172,35 @@ export const readDurableInferenceAccounting = Effect.fn(
       model,
       environmentId: null,
       accountKey: asString(row.provider_instance_id),
-      persistentModeSessionId: runtimeMode === "persistent" ? asString(row.thread_id) : null,
-      runtimeMode,
+      persistentModeSessionId:
+        executionMode === "persistent" ? asString(row.persistent_mode_session_id) : null,
+      executionMode,
       turnTokenUsage: usage,
       recordedAt,
     });
     if (record) records.push(record);
   }
 
-  void input.timeZone; // period windows use UTC day boundaries for deterministic server-side accounting
   const nowMs = input.nowMs ?? Number(yield* Clock.currentTimeMillis);
-  const endMs = nowMs;
-  const todayStart = startOfUtcDayMs(nowMs);
-  const last7Start = todayStart - 6 * 24 * 60 * 60 * 1000;
-  const last30Start = todayStart - 29 * 24 * 60 * 60 * 1000;
-
-  const classify = (runtimeMode: string | null): "normal" | "persistent" | "native-goal" | "unknown" => {
-    if (runtimeMode === "persistent") return "persistent";
-    if (runtimeMode === "approval-required" || runtimeMode === "full-access") return "normal";
-    if (runtimeMode === "native-goal") return "native-goal";
-    return "unknown";
-  };
+  const toDay = makeUsageDayFormatter(input.timeZone);
+  const todayOrdinal = dayOrdinal(toDay(nowMs));
   const filteredRecords =
     input.modeFilter === undefined
       ? records
-      : records.filter((r) => classify(r.runtimeMode) === input.modeFilter);
+      : records.filter((r) => r.executionMode === input.modeFilter);
 
-  const today = filteredRecords.filter((r) => withinWindow(r, todayStart, endMs));
-  const last7Days = filteredRecords.filter((r) => withinWindow(r, last7Start, endMs));
-  const last30Days = filteredRecords.filter((r) => withinWindow(r, last30Start, endMs));
+  const inDays = (record: DurableInferenceUsageRecord, days: number) => {
+    const ordinal = dayOrdinal(toDay(recordTimestamp(record) ?? Number.NaN));
+    return (
+      todayOrdinal !== null &&
+      ordinal !== null &&
+      ordinal >= todayOrdinal - days + 1 &&
+      ordinal <= todayOrdinal
+    );
+  };
+  const today = filteredRecords.filter((r) => inDays(r, 1));
+  const last7Days = filteredRecords.filter((r) => inDays(r, 7));
+  const last30Days = filteredRecords.filter((r) => inDays(r, 30));
 
   const unique = new Set<string>();
   for (const r of filteredRecords) unique.add(r.inferenceId);
@@ -209,11 +216,13 @@ export const readDurableInferenceAccounting = Effect.fn(
     dataCompleteness: {
       totalRecords: unique.size,
       recordsWithEstimatedCost: filteredRecords.filter((r) => r.estimatedCostUsd !== null).length,
-      recordsWithActualReportedCost: filteredRecords.filter((r) => r.actualReportedCostUsd !== null).length,
+      recordsWithActualReportedCost: filteredRecords.filter((r) => r.actualReportedCostUsd !== null)
+        .length,
       recordsWithUnknownCost: filteredRecords.filter(
         (r) => r.estimatedCostUsd === null && r.actualReportedCostUsd === null,
       ).length,
-      recordsWithIncompleteUsage: filteredRecords.filter((r) => r.usageStatus !== "complete").length,
+      recordsWithIncompleteUsage: filteredRecords.filter((r) => r.usageStatus !== "complete")
+        .length,
       pricingSnapshotRecords: filteredRecords.filter(
         (r) => typeof r.pricingVersion === "string" && r.pricingVersion.length > 0,
       ).length,

@@ -1,9 +1,16 @@
 import * as Schema from "effect/Schema";
+import { AgentFeedbackMode, ResponseStreamingMode } from "./settings.ts";
 
 export const EnvironmentSyncRole = Schema.Literals(["primary", "remote", "unconfigured"]);
 export type EnvironmentSyncRole = typeof EnvironmentSyncRole.Type;
 
-export const EnvironmentSyncDriftState = Schema.Literals(["in_sync", "drifted", "unknown", "applying", "error"]);
+export const EnvironmentSyncDriftState = Schema.Literals([
+  "in_sync",
+  "drifted",
+  "unknown",
+  "applying",
+  "error",
+]);
 export type EnvironmentSyncDriftState = typeof EnvironmentSyncDriftState.Type;
 
 export const EnvironmentSyncProviderProvisioningState = Schema.Literals([
@@ -13,16 +20,15 @@ export const EnvironmentSyncProviderProvisioningState = Schema.Literals([
   "unsupported",
   "error",
 ]);
-export type EnvironmentSyncProviderProvisioningState = typeof EnvironmentSyncProviderProvisioningState.Type;
+export type EnvironmentSyncProviderProvisioningState =
+  typeof EnvironmentSyncProviderProvisioningState.Type;
 
 export const EnvironmentSyncPortableServerSettings = Schema.Struct({
-  keybindings: Schema.optional(Schema.Unknown),
-  editor: Schema.optional(Schema.Unknown),
-  defaultModelByProvider: Schema.optional(Schema.Unknown),
-  interactionMode: Schema.optional(Schema.Unknown),
-  notificationSounds: Schema.optional(Schema.Unknown),
+  responseStreamingMode: Schema.optional(ResponseStreamingMode),
+  agentFeedback: Schema.optional(Schema.Struct({ mode: AgentFeedbackMode })),
 });
-export type EnvironmentSyncPortableServerSettings = typeof EnvironmentSyncPortableServerSettings.Type;
+export type EnvironmentSyncPortableServerSettings =
+  typeof EnvironmentSyncPortableServerSettings.Type;
 
 export const EnvironmentSyncAppearance = Schema.Struct({
   persistentModeAccentColor: Schema.String,

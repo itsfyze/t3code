@@ -4,13 +4,13 @@ import * as Schema from "effect/Schema";
 import { compareSemverVersions } from "./semver.ts";
 
 export const CLI_RELEASE_REPOSITORY_ENV = "T3CODE_RELEASE_REPOSITORY";
-const CLI_RELEASE_DEFAULT_REPOSITORY = "pingdotgg/t3code";
+const CLI_RELEASE_DEFAULT_REPOSITORY = "itsfyze/t3code";
 export function cliReleaseRepository(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
   const value = env[CLI_RELEASE_REPOSITORY_ENV]?.trim();
   if (!value) return CLI_RELEASE_DEFAULT_REPOSITORY;
-  const ok = /^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/.test(value);
+  const ok = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value);
   return ok ? value : CLI_RELEASE_DEFAULT_REPOSITORY;
 }
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_DEFAULT_REPOSITORY}/releases`;
@@ -56,16 +56,13 @@ export function cliArchiveFileName(version: string, platformKey: CliArchivePlatf
   return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
-const cliReleaseDefaultBaseUrl = (env: Readonly<Record<string, string | undefined>> = process.env) =>
-  `https://github.com/${cliReleaseRepository(env)}/releases/download`;
-
 export function cliReleaseDownloadBaseUrl(
   version: string,
   baseUrl?: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
   repository?: string,
 ): string {
-  const fallback = `https://github.com/${(repository?.trim() && /^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/.test(repository.trim()) ? repository.trim() : cliReleaseRepository(env))}/releases/download`;
+  const fallback = `https://github.com/${repository?.trim() && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.trim()) ? repository.trim() : cliReleaseRepository(env)}/releases/download`;
   return `${(baseUrl?.trim() || fallback).replace(/\/+$/, "")}/v${version}`;
 }
 
@@ -84,7 +81,7 @@ export function cliReleaseAssetUrl(
   env: Readonly<Record<string, string | undefined>> = process.env,
   repository?: string,
 ): string {
-  const fallback = `https://github.com/${(repository?.trim() && /^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/.test(repository.trim()) ? repository.trim() : cliReleaseRepository(env))}/releases/download`;
+  const fallback = `https://github.com/${repository?.trim() && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.trim()) ? repository.trim() : cliReleaseRepository(env)}/releases/download`;
   return releaseAssetUrl(baseUrl?.trim() || fallback, `v${version}`, fileName);
 }
 
@@ -165,9 +162,10 @@ export function cliReleaseIndexPageUrl(
   env: Readonly<Record<string, string | undefined>> = process.env,
   repository?: string,
 ): string {
-  const repo = repository?.trim() && /^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/.test(repository.trim())
-    ? repository.trim()
-    : cliReleaseRepository(env);
+  const repo =
+    repository?.trim() && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.trim())
+      ? repository.trim()
+      : cliReleaseRepository(env);
   return `https://api.github.com/repos/${repo}/releases?per_page=${pageSize}&page=${page}`;
 }
 

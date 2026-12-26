@@ -878,9 +878,7 @@ export const make = Effect.gen(function* () {
               completedAt: null,
               endReason: null,
               transitionReason:
-                resolvedEngine === "native-goal"
-                  ? "started_native_goal"
-                  : "started_by_user",
+                resolvedEngine === "native-goal" ? "started_native_goal" : "started_by_user",
               resolvedEngine,
               updatedAt: now,
             };
@@ -1129,8 +1127,12 @@ export const make = Effect.gen(function* () {
             : yield* readLatestAssistantTextAndObjective(event.threadId, run.id, run.userMessageId);
           if (!firstUserText.trim()) return;
           const compatibility = yield* readCompatibility(run.providerInstanceId);
+          const engineSupported =
+            session.resolvedEngine === "native-goal"
+              ? compatibility.supportsNativeGoal
+              : compatibility.supportsContinuation;
           if (
-            !compatibility.supportsContinuation ||
+            !engineSupported ||
             (session.modelSelection && session.modelSelection.instanceId !== run.providerInstanceId)
           ) {
             yield* clearTimers(event.threadId);
@@ -1140,12 +1142,12 @@ export const make = Effect.gen(function* () {
               status: "paused",
               pausedAt: now,
               lastRunId: null,
-              lastError: compatibility.supportsContinuation
+              lastError: engineSupported
                 ? "The provider account changed. Persistent Mode paused."
                 : compatibility.notes,
               providerCompatibility: compatibility,
               updatedAt: now,
-              transitionReason: compatibility.supportsContinuation
+              transitionReason: engineSupported
                 ? "provider_changed_paused"
                 : "provider_incompatible_paused",
             });
